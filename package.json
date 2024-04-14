@@ -1,0 +1,44 @@
+{
+  "name": "vanilla-select",
+  "version": "1.0.0",
+  "main": "dist/select.cjs.js",
+  "module": "dist/select.esm.js",
+  "browser": "dist/select.umd.js",
+  "devDependencies": {
+    "autoprefixer": "^9.7.6",
+    "@babel/core": "^7.10.2",
+    "@babel/preset-env": "^7.10.2",
+    "browser-sync": "^2.26.7",
+    "cssnano": "^4.1.10",
+    "core-js": "^3.6.5",
+    "node-sass": "^9.0.0",
+    "npm-run-all": "^4.1.5",
+    "onchange": "^6.1.1",
+    "postcss": "^7.0.27",
+    "postcss-cli": "^7.1.0",
+    "regenerator-runtime": "^0.13.5",
+    "@rollup/plugin-commonjs": "^11.0.1",
+    "@rollup/plugin-node-resolve": "^7.0.0",
+    "rollup": "1.29.0",
+    "rollup-plugin-babel": "4.4.0",
+    "rollup-plugin-commonjs": "10.1.0",
+    "rollup-plugin-node-resolve": "5.2.0",
+    "rollup-plugin-terser": "6.1.0"
+  },
+  "scripts": {
+    "watch:sass": "onchange -i \"scss/**/*.scss\" -- npm run build:sass:live ",
+    "build:sass:live": "node-sass --include-path scss scss/select.scss css/select.css",
+    "build:sass:production": "node-sass --source-map=0 --include-path scss scss/select.scss css/select.css",
+    "build:css": "postcss --use autoprefixer -b \"last 2 versions\" < css/select.css | postcss --use cssnano > dist/select.min.css --no-map",
+    "production": "npm run build:sass:production && npm run build:css",
+    "serve": "browser-sync start --server --files 'css/*.css, src/*.js'",
+    "dev": "npm-run-all --parallel serve watch:*",
+    "build": "rollup -c",
+    "watch:js": "rollup -c -w",
+    "test": "node test/test.js",
+    "pretest": "npm run build"
+  },
+  "files": [
+    "dist"
+  ]
+}

@@ -1,0 +1,89 @@
+.test {
+  background-color: blue;
+  width: 500px;
+  height: 500px;
+  display: block; }
+
+p {
+  margin-top: 200px; }
+  p a {
+    text-transform: uppercase;
+    text-decoration: none;
+    display: inline-block;
+    color: #fff;
+    padding: 5px 10px;
+    margin: 0 5px;
+    background-color: #ededed;
+    transition: all 0.2s ease-in; }
+    p a:hover {
+      background-color: #e6e6e6; }
+
+.select-hidden {
+  display: none;
+  visibility: hidden; }
+
+.select {
+  cursor: pointer;
+  display: inline-block;
+  position: relative;
+  font-size: 16px;
+  color: #495057;
+  width: 220px;
+  height: 40px; }
+  .select.active .select-options {
+    display: block; }
+
+.select-styled {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: inline-block;
+  padding: .375rem 1.75rem .375rem .75rem;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #495057;
+  background: #f2f2f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath fill='%23323232' d='M2 0L0 2h4zm0 5L0 3h4z'/%3E%3C/svg%3E") no-repeat right 0.75rem center/8px 10px;
+  vertical-align: middle;
+  border-radius: .25rem;
+  border: 1px solid #ced4da;
+  padding: 8px 15px;
+  transition: all 0.2s ease-in; }
+  .select-styled:after {
+    content: "";
+    width: 0;
+    height: 0;
+    position: absolute;
+    top: 16px;
+    right: 10px; }
+  .select-styled:hover {
+    background: #ededed url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath fill='currentColor' d='M2 0L0 2h4zm0 5L0 3h4z'/%3E%3C/svg%3E") no-repeat right 0.75rem center/8px 10px; }
+  .select-styled:hover, .select-styled:active, .select-styled.active {
+    background-color: #e6e6e6; }
+
+.select-options {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 999;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background-color: #e6e6e6; }
+  .select-options.active {
+    display: block !important; }
+  .select-options li {
+    margin: 0;
+    padding: 12px 0;
+    text-indent: 15px;
+    border-top: 1px solid #dadada;
+    transition: all 0.15s ease-in; }
+    .select-options li:hover {
+      color: #f2f2f2;
+      background: #495057; }
+    .select-options li[rel="hide"] {
+      display: none; }

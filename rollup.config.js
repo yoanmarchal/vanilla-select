@@ -1,7 +1,6 @@
 import commonjs from 'rollup-plugin-commonjs';
 import resolve from 'rollup-plugin-node-resolve';
-import babel from 'rollup-plugin-babel';
-import { terser } from 'rollup-plugin-terser';
+import { terser } from "rollup-plugin-terser";
 import pkg from './package.json';
 
 export default [
@@ -16,11 +15,7 @@ export default [
 		plugins: [
 			resolve(), // so Rollup can find imported modules
 			commonjs(), // so Rollup can convert `ms` to an ES module
-			babel({
-				// prevent circular dependencies
-				exclude: 'node_modules/**'
-			}), // transpilation
-			terser() // minification
+			//terser()
 		]
 	},
 

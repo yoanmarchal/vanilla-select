@@ -31,10 +31,14 @@
   <script >
     document.addEventListener('DOMContentLoaded', function() {
 
-      var selectsArray = [];
+      let selectsArray = [];
       [].forEach.call(document.querySelectorAll('select'), function(el) {
         //console.log('element', el)
-        var select = new Select(el)
+        const select = new Select(el)
+        el.addEventListener('change', function(e) {
+          console.log('change', e)
+          console.log(e)
+        }, false)
         selectsArray.push(select)
         console.log('select instance', select)
         console.log('select instance', select.wrapper)

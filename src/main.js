@@ -2,6 +2,7 @@ export default class Select {
   constructor(el) {
     this.wrapper = null
     this.originalSelect = el
+    this.selected = null
     this.numberOfOptions = el.childElementCount
     this.styledSelect = null
     this.styledOptions = null
@@ -21,11 +22,17 @@ export default class Select {
 
   }
 
+  emit(eventName, data) {
+    const event = new CustomEvent(eventName, { detail: data });
+    this.originalSelect.dispatchEvent(event);
+  }
+
   setEvents() {
 
     this.styledSelect.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggleActiveClass()
+
     })
 
     document.addEventListener('click', (event) => {
@@ -35,6 +42,8 @@ export default class Select {
 
       // Don't follow the link
       event.preventDefault();
+
+      //
 
       this.wrapper.classList.remove("active");
 
@@ -69,12 +78,14 @@ export default class Select {
     selectStyled.classList.add("select-styled");
     this.insertAfter(selectStyled, this.originalSelect)
     this.styledSelect = this.originalSelect.nextSibling
+    this.selected = this.originalSelect[0].textContent
+
     // add text from first option of select
     this.styledSelect.textContent = this.originalSelect[0].textContent
   }
 
   setStyledOption() {
-    var listoptions = document.createElement("ul");
+    var listoptions = document.createElement("data");
     listoptions.classList.add("select-options");
     this.insertAfter(listoptions, this.styledSelect)
 
@@ -93,12 +104,18 @@ export default class Select {
         e.stopPropagation();
 
         this.toggleActiveClass();
+        this.originalSelect.value = this.originalSelect[0].textContent
+        this.emit('change', option.textContent)
         this.styledSelect.textContent = option.textContent
         this.styledSelect.value = option.getAttribute('rel')
       })
     }
     );
     this.styledOptionsItems = optionList
+  }
+
+  handleClickOption(e) {
+
   }
 
   insertAfter(newNode, existingNode) {

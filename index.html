@@ -34,10 +34,12 @@
       let selectsArray = [];
       [].forEach.call(document.querySelectorAll('select'), function(el) {
         //console.log('element', el)
-        const select = new Select(el)
+        const select = new Select(el, options = {
+          search: true
+        })
         el.addEventListener('change', function(e) {
           console.log('change', e)
-          console.log(e)
+          console.log(select)
         }, false)
         selectsArray.push(select)
         console.log('select instance', select)

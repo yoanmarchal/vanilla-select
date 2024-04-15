@@ -1,5 +1,7 @@
 export default class Select {
-  constructor(el) {
+  constructor(el, options = { 
+    search: false,
+   }) {
     this.wrapper = null
     this.originalSelect = el
     this.selected = null
@@ -8,6 +10,7 @@ export default class Select {
     this.styledOptions = null
     this.styledOptionsItems = null
     this.isToggled = true;
+    this.options = options
     this.init()
   }
 
@@ -66,7 +69,7 @@ export default class Select {
 
   setWrapper() {
     // creer un wrapper
-    var wrapper = document.createElement("div");
+    const wrapper = document.createElement("div");
     wrapper.setAttribute('id', this.originalSelect.getAttribute('id') + '-select')
     wrapper.classList.add("select");
     this.wrap(this.originalSelect, wrapper)
@@ -74,14 +77,41 @@ export default class Select {
   }
 
   setStyledSelect() {
-    var selectStyled = document.createElement("div")
+    const selectStyled = document.createElement(this.options.search ? "input" : "span");
     selectStyled.classList.add("select-styled");
     this.insertAfter(selectStyled, this.originalSelect)
     this.styledSelect = this.originalSelect.nextSibling
     this.selected = this.originalSelect[0].textContent
 
     // add text from first option of select
-    this.styledSelect.textContent = this.originalSelect[0].textContent
+    this.options.search ? this.styledSelect.setAttribute('placeholder', this.selected) : this.styledSelect.textContent = this.selected;
+
+    let availableOptions = []
+    for (var i = 0; i < this.numberOfOptions; i++) {
+      availableOptions.push(this.originalSelect[i].textContent)
+    }
+ 
+    ['blur','keyup', 'change', 'click'].forEach( evt => 
+      this.styledSelect.addEventListener(evt, function(e) { 
+        console.log('event', evt)
+        let value = e.target.value
+        console.log(value)
+        if(value.length) {
+          console.log(availableOptions)
+          for (let index = 0; index < availableOptions.length; index++) {
+            const element = availableOptions[index];
+            if (availableOptions[index].toLowerCase().includes(value.toLowerCase())) {
+              console.log(availableOptions[index])
+            }
+            
+          }
+          
+        }
+  
+      }, false)
+    );
+
+
   }
 
   setStyledOption() {
@@ -112,10 +142,6 @@ export default class Select {
     }
     );
     this.styledOptionsItems = optionList
-  }
-
-  handleClickOption(e) {
-
   }
 
   insertAfter(newNode, existingNode) {

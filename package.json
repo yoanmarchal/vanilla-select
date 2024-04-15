@@ -18,8 +18,8 @@
     "onchange": "^6.1.1",
     "postcss": "^7.0.39",
     "postcss-cli": "^7.1.2",
-    "regenerator-runtime": "^0.13.11",
-    "rollup": "4.12.2"
+    "regenerator-runtime": "^0.14.1",
+    "rollup": "1.29.0"
   },
   "scripts": {
     "watch:sass": "onchange -i \"scss/**/*.scss\" -- npm run build:sass:live ",

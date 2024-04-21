@@ -18,6 +18,10 @@ export default class Select {
 
   init() {
     this.originalSelect.classList.add('select-hidden')
+    // set search option
+    if (this.originalSelect.hasAttribute("data-search")) {
+      this.options.search = true
+    }
 
     this.setWrapper()
     this.setStyledSelect()
@@ -27,6 +31,7 @@ export default class Select {
   }
 
   emit(eventName, data) {
+    this.selected = data
     const event = new CustomEvent(eventName, { detail: data });
     this.originalSelect.dispatchEvent(event);
   }
@@ -86,6 +91,13 @@ export default class Select {
     // add text from first option of select
     this.options.search ? this.customSelect.el.setAttribute('placeholder', this.selected) : this.customSelect.el.textContent = this.selected;
 
+    if (this.options.search && this.options.search === true) {
+      this.handleSearchAutocomplete()
+    }
+
+  }
+
+  handleSearchAutocomplete() {
     let availableOptions = []
     for (var i = 0; i < this.numberOfOptions; i++) {
       availableOptions.push(this.originalSelect[i].textContent)
@@ -93,7 +105,6 @@ export default class Select {
  
     ['blur','keyup', 'change', 'click'].forEach( evt => 
       this.customSelect.el.addEventListener(evt, function(e) { 
-        console.log('event', evt)
         let value = e.target.value
         if(value.length > 0) {
           console.log(value)
@@ -110,7 +121,6 @@ export default class Select {
   
       }, false)
     );
-
 
   }
 
@@ -143,6 +153,8 @@ export default class Select {
     );
     this.customSelect.optionsItems = optionList
   }
+
+
 
   insertAfter(newNode, existingNode) {
     existingNode.parentNode.insertBefore(newNode, existingNode.nextSibling);

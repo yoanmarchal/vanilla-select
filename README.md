@@ -20,6 +20,11 @@
 * [TypeScript](https://github.com/rollup/rollup-starter-lib/tree/typescript) — uses [TypeScript](https://www.typescriptlang.org/) for type-safe code and transpiling
 
 
+### Todo 
+
+#### handle click clear on search 
+#### accessibility  
+
 
 ## License
 

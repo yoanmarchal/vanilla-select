@@ -13,18 +13,18 @@
     "browser-sync": "^2.29.3",
     "core-js": "^3.36.1",
     "cssnano": "6.1.2",
-    "node-sass": "^9.0.0",
-    "npm-run-all": "^4.1.5",
     "onchange": "^6.1.1",
     "postcss": "8.4.38",
     "postcss-cli": "11.0.0",
     "regenerator-runtime": "^0.14.1",
-    "rollup": "1.32.1"
+    "npm-run-all": "^4.1.5",
+    "rollup": "1.32.1",
+    "sass": "^1.49.9"
   },
   "scripts": {
     "watch:sass": "onchange -i \"scss/**/*.scss\" -- npm run build:sass:live ",
-    "build:sass:live": "node-sass --include-path scss scss/select.scss css/select.css",
-    "build:sass:production": "node-sass --source-map=0 --include-path scss scss/select.scss css/select.css",
+    "build:sass:live": "sass --include-path scss scss/select.scss css/select.css",
+    "build:sass:production": "sass --source-map=0 --include-path scss scss/select.scss css/select.css",
     "build:css": "postcss --use autoprefixer -b \"last 2 versions\" < css/select.css | postcss --use cssnano > dist/select.min.css --no-map",
     "production": "npm run build:sass:production && npm run build:css",
     "serve": "browser-sync start --server --files 'css/*.css, src/*.js'",

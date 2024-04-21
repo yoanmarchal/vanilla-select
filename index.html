@@ -9,7 +9,7 @@
 </head>
 <body>
 
-  <select id="month" class="custom-select">
+  <select id="month" data-search class="custom-select">
     <option value="hide">-- Month --</option>
     <option value="january">January</option>
     <option value="february">February</option>
@@ -24,6 +24,22 @@
     <option value="november">November</option>
     <option value="december">December</option>
   </select>
+
+  <select id="month" class="custom-select test">
+      <option value="hide">-- Month t --</option>
+      <option value="january">January</option>
+      <option value="february">February</option>
+      <option value="march">March</option>
+      <option value="april">April</option>
+      <option value="may">May</option>
+      <option value="june">June</option>
+      <option value="july">July</option>
+      <option value="august">August</option>
+      <option value="september">September</option>
+      <option value="october">October</option>
+      <option value="november">November</option>
+      <option value="december">December</option>
+    </select>
   
   <button id="test">test</button>
 
@@ -34,9 +50,7 @@
       let selectsArray = [];
       [].forEach.call(document.querySelectorAll('select'), function(el) {
         //console.log('element', el)
-        const select = new Select(el, options = {
-          search: true
-        })
+        const select = new Select(el)
         el.addEventListener('change', function(e) {
           console.log('change', e)
           console.log(select)

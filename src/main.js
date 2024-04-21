@@ -2,15 +2,17 @@ export default class Select {
   constructor(el, options = { 
     search: false,
    }) {
-    this.wrapper = null
-    this.originalSelect = el
-    this.selected = null
-    this.numberOfOptions = el.childElementCount
-    this.styledSelect = null
-    this.styledOptions = null
-    this.styledOptionsItems = null
-    this.isToggled = true;
-    this.options = options
+    this.options = options // options off instance
+    this.originalSelect = el // original select dom
+    this.selected = null // selected value
+    this.numberOfOptions = el.childElementCount // number of options of original select
+    this.customSelect = {
+      wrapper: null, // wapper of custom select
+      el: null, // custom select dom
+      options: null, // custom select options dom
+      optionsItems: null, // node list of custom select options dom
+    }
+    this.isToggled = true; // if custom select is toggled
     this.init()
   }
 
@@ -20,7 +22,6 @@ export default class Select {
     this.setWrapper()
     this.setStyledSelect()
     this.setStyledOption()
-
     this.setEvents()
 
   }
@@ -32,7 +33,7 @@ export default class Select {
 
   setEvents() {
 
-    this.styledSelect.addEventListener('click', (e) => {
+    this.customSelect.el.addEventListener('click', (e) => {
       e.stopPropagation();
       this.toggleActiveClass()
 
@@ -46,9 +47,7 @@ export default class Select {
       // Don't follow the link
       event.preventDefault();
 
-      //
-
-      this.wrapper.classList.remove("active");
+      this.customSelect.wrapper.classList.remove("active");
 
       // Log the clicked element in the console
       console.log(event.target);
@@ -58,11 +57,11 @@ export default class Select {
   }
 
   toggleActiveClass() {
-    if (this.wrapper.classList.contains("active")) {
-      this.wrapper.classList.remove("active");
+    if (this.customSelect.wrapper.classList.contains("active")) {
+      this.customSelect.wrapper.classList.remove("active");
       this.isToggled = true;
     } else {
-      this.wrapper.classList.add("active");
+      this.customSelect.wrapper.classList.add("active");
       this.isToggled = false;
     }
   }
@@ -73,18 +72,19 @@ export default class Select {
     wrapper.setAttribute('id', this.originalSelect.getAttribute('id') + '-select')
     wrapper.classList.add("select");
     this.wrap(this.originalSelect, wrapper)
-    this.wrapper = this.originalSelect.parentElement
+    this.customSelect.wrapper = this.originalSelect.parentElement
   }
 
   setStyledSelect() {
     const selectStyled = document.createElement(this.options.search ? "input" : "span");
     selectStyled.classList.add("select-styled");
     this.insertAfter(selectStyled, this.originalSelect)
-    this.styledSelect = this.originalSelect.nextSibling
+    this.customSelect.el = this.originalSelect.nextSibling
+    // set selected value from first option
     this.selected = this.originalSelect[0].textContent
 
     // add text from first option of select
-    this.options.search ? this.styledSelect.setAttribute('placeholder', this.selected) : this.styledSelect.textContent = this.selected;
+    this.options.search ? this.customSelect.el.setAttribute('placeholder', this.selected) : this.customSelect.el.textContent = this.selected;
 
     let availableOptions = []
     for (var i = 0; i < this.numberOfOptions; i++) {
@@ -92,11 +92,11 @@ export default class Select {
     }
  
     ['blur','keyup', 'change', 'click'].forEach( evt => 
-      this.styledSelect.addEventListener(evt, function(e) { 
+      this.customSelect.el.addEventListener(evt, function(e) { 
         console.log('event', evt)
         let value = e.target.value
-        console.log(value)
-        if(value.length) {
+        if(value.length > 0) {
+          console.log(value)
           console.log(availableOptions)
           for (let index = 0; index < availableOptions.length; index++) {
             const element = availableOptions[index];
@@ -117,18 +117,18 @@ export default class Select {
   setStyledOption() {
     var listoptions = document.createElement("data");
     listoptions.classList.add("select-options");
-    this.insertAfter(listoptions, this.styledSelect)
+    this.insertAfter(listoptions, this.customSelect.el)
 
-    this.styledOptions = this.styledSelect.nextSibling
+    this.customSelect.options = this.customSelect.el.nextSibling
 
     for (var i = 0; i < this.numberOfOptions; i++) {
       var li = document.createElement("li");
       li.setAttribute('rel', this.originalSelect[i].value)
       li.textContent = this.originalSelect[i].textContent
-      this.styledOptions.appendChild(li)
+      this.customSelect.options.appendChild(li)
     }
 
-    var optionList = this.styledOptions.childNodes
+    var optionList = this.customSelect.options.childNodes
     optionList.forEach((option) => {
       option.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -136,12 +136,12 @@ export default class Select {
         this.toggleActiveClass();
         this.originalSelect.value = this.originalSelect[0].textContent
         this.emit('change', option.textContent)
-        this.styledSelect.textContent = option.textContent
-        this.styledSelect.value = option.getAttribute('rel')
+        this.customSelect.el.textContent = option.textContent
+        this.customSelect.el.value = option.getAttribute('rel')
       })
     }
     );
-    this.styledOptionsItems = optionList
+    this.customSelect.optionsItems = optionList
   }
 
   insertAfter(newNode, existingNode) {

@@ -21,8 +21,8 @@ devDependencies:
     specifier: 10.4.19
     version: registry.npmjs.org/autoprefixer@10.4.19(postcss@8.4.38)
   browser-sync:
-    specifier: ^2.29.3
-    version: registry.npmjs.org/browser-sync@2.29.3
+    specifier: 3.0.2
+    version: registry.npmjs.org/browser-sync@3.0.2
   core-js:
     specifier: ^3.37.0
     version: registry.npmjs.org/core-js@3.37.0
@@ -1855,17 +1855,6 @@ packages:
       possible-typed-array-names: registry.npmjs.org/possible-typed-array-names@1.0.0
     dev: true
 
-  registry.npmjs.org/axios@0.21.4(debug@4.3.2):
-    resolution: {integrity: sha512-ut5vewkiu8jjGBdqpM44XxjuCjq9LAKeHVmoVfHVzy8eHgxxq8SbAVQNovDA8mVi05kP0Ea/n/UzcSHcTJQfNg==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/axios/-/axios-0.21.4.tgz}
-    id: registry.npmjs.org/axios/0.21.4
-    name: axios
-    version: 0.21.4
-    dependencies:
-      follow-redirects: registry.npmjs.org/follow-redirects@1.15.6(debug@4.3.2)
-    transitivePeerDependencies:
-      - debug
-    dev: true
-
   registry.npmjs.org/babel-plugin-polyfill-corejs2@0.4.10(@babel/core@7.24.4):
     resolution: {integrity: sha512-rpIuu//y5OX6jVU+a5BCn1R5RSZYWAl2Nar76iwaOdycqb6JPxediskWFMMl7stfwNJR4b7eiQvh5fB5TEQJTQ==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/babel-plugin-polyfill-corejs2/-/babel-plugin-polyfill-corejs2-0.4.10.tgz}
     id: registry.npmjs.org/babel-plugin-polyfill-corejs2/0.4.10
@@ -1961,10 +1950,10 @@ packages:
       fill-range: registry.npmjs.org/fill-range@7.0.1
     dev: true
 
-  registry.npmjs.org/browser-sync-client@2.29.3:
-    resolution: {integrity: sha512-4tK5JKCl7v/3aLbmCBMzpufiYLsB1+UI+7tUXCCp5qF0AllHy/jAqYu6k7hUF3hYtlClKpxExWaR+rH+ny07wQ==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/browser-sync-client/-/browser-sync-client-2.29.3.tgz}
+  registry.npmjs.org/browser-sync-client@3.0.2:
+    resolution: {integrity: sha512-tBWdfn9L0wd2Pjuz/NWHtNEKthVb1Y67vg8/qyGNtCqetNz5lkDkFnrsx5UhPNPYUO8vci50IWC/BhYaQskDiQ==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/browser-sync-client/-/browser-sync-client-3.0.2.tgz}
     name: browser-sync-client
-    version: 2.29.3
+    version: 3.0.2
     engines: {node: '>=8.0.0'}
     dependencies:
       etag: registry.npmjs.org/etag@1.8.1
@@ -1972,10 +1961,10 @@ packages:
       mitt: registry.npmjs.org/mitt@1.2.0
     dev: true
 
-  registry.npmjs.org/browser-sync-ui@2.29.3:
-    resolution: {integrity: sha512-kBYOIQjU/D/3kYtUIJtj82e797Egk1FB2broqItkr3i4eF1qiHbFCG6srksu9gWhfmuM/TNG76jMfzAdxEPakg==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/browser-sync-ui/-/browser-sync-ui-2.29.3.tgz}
+  registry.npmjs.org/browser-sync-ui@3.0.2:
+    resolution: {integrity: sha512-V3FwWAI+abVbFLTyJjXJlCMBwjc3GXf/BPGfwO2fMFACWbIGW9/4SrBOFYEOOtqzCjQE0Di+U3VIb7eES4omNA==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/browser-sync-ui/-/browser-sync-ui-3.0.2.tgz}
     name: browser-sync-ui
-    version: 2.29.3
+    version: 3.0.2
     dependencies:
       async-each-series: registry.npmjs.org/async-each-series@0.1.1
       chalk: registry.npmjs.org/chalk@4.1.2
@@ -1990,15 +1979,15 @@ packages:
       - utf-8-validate
     dev: true
 
-  registry.npmjs.org/browser-sync@2.29.3:
-    resolution: {integrity: sha512-NiM38O6XU84+MN+gzspVmXV2fTOoe+jBqIBx3IBdhZrdeURr6ZgznJr/p+hQ+KzkKEiGH/GcC4SQFSL0jV49bg==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/browser-sync/-/browser-sync-2.29.3.tgz}
+  registry.npmjs.org/browser-sync@3.0.2:
+    resolution: {integrity: sha512-PC9c7aWJFVR4IFySrJxOqLwB9ENn3/TaXCXtAa0SzLwocLN3qMjN+IatbjvtCX92BjNXsY6YWg9Eb7F3Wy255g==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/browser-sync/-/browser-sync-3.0.2.tgz}
     name: browser-sync
-    version: 2.29.3
+    version: 3.0.2
     engines: {node: '>= 8.0.0'}
     hasBin: true
     dependencies:
-      browser-sync-client: registry.npmjs.org/browser-sync-client@2.29.3
-      browser-sync-ui: registry.npmjs.org/browser-sync-ui@2.29.3
+      browser-sync-client: registry.npmjs.org/browser-sync-client@3.0.2
+      browser-sync-ui: registry.npmjs.org/browser-sync-ui@3.0.2
       bs-recipes: registry.npmjs.org/bs-recipes@1.3.4
       chalk: registry.npmjs.org/chalk@4.1.2
       chokidar: registry.npmjs.org/chokidar@3.6.0
@@ -2012,7 +2001,6 @@ packages:
       fs-extra: registry.npmjs.org/fs-extra@3.0.1
       http-proxy: registry.npmjs.org/http-proxy@1.18.1
       immutable: registry.npmjs.org/immutable@3.8.2
-      localtunnel: registry.npmjs.org/localtunnel@2.0.2
       micromatch: registry.npmjs.org/micromatch@4.0.5
       opn: registry.npmjs.org/opn@5.3.0
       portscanner: registry.npmjs.org/portscanner@2.2.0
@@ -2132,16 +2120,6 @@ packages:
       readdirp: registry.npmjs.org/readdirp@3.6.0
     optionalDependencies:
       fsevents: registry.npmjs.org/fsevents@2.3.3
-    dev: true
-
-  registry.npmjs.org/cliui@7.0.4:
-    resolution: {integrity: sha512-OcRE68cOsVMXp1Yvonl/fzkQOyjLSu/8bhPDfQt0e0/Eb283TKP20Fs2MqoPsr9SwA595rRCA+QMzYc9nBP+JQ==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/cliui/-/cliui-7.0.4.tgz}
-    name: cliui
-    version: 7.0.4
-    dependencies:
-      string-width: registry.npmjs.org/string-width@4.2.3
-      strip-ansi: registry.npmjs.org/strip-ansi@6.0.1
-      wrap-ansi: registry.npmjs.org/wrap-ansi@7.0.0
     dev: true
 
   registry.npmjs.org/cliui@8.0.1:
@@ -2478,20 +2456,6 @@ packages:
         optional: true
     dependencies:
       ms: registry.npmjs.org/ms@2.0.0
-    dev: true
-
-  registry.npmjs.org/debug@4.3.2:
-    resolution: {integrity: sha512-mOp8wKcvj7XxC78zLgw/ZA+6TSgkoE2C/ienthhRD298T7UNwAg9diBpLRxC0mOezLl4B0xV7M0cCO6P/O0Xhw==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/debug/-/debug-4.3.2.tgz}
-    name: debug
-    version: 4.3.2
-    engines: {node: '>=6.0'}
-    peerDependencies:
-      supports-color: '*'
-    peerDependenciesMeta:
-      supports-color:
-        optional: true
-    dependencies:
-      ms: registry.npmjs.org/ms@2.1.2
     dev: true
 
   registry.npmjs.org/debug@4.3.4:
@@ -2897,9 +2861,8 @@ packages:
       - supports-color
     dev: true
 
-  registry.npmjs.org/follow-redirects@1.15.6(debug@4.3.2):
+  registry.npmjs.org/follow-redirects@1.15.6:
     resolution: {integrity: sha512-wWN62YITEaOpSK584EZXJafH1AGpO8RVgElfkuXbTOrPX4fIfOyEpW/CsiNd8JdYrAoOvafRTOEnvsO++qCqFA==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/follow-redirects/-/follow-redirects-1.15.6.tgz}
-    id: registry.npmjs.org/follow-redirects/1.15.6
     name: follow-redirects
     version: 1.15.6
     engines: {node: '>=4.0'}
@@ -2908,8 +2871,6 @@ packages:
     peerDependenciesMeta:
       debug:
         optional: true
-    dependencies:
-      debug: registry.npmjs.org/debug@4.3.2
     dev: true
 
   registry.npmjs.org/for-each@0.3.3:
@@ -3203,7 +3164,7 @@ packages:
     engines: {node: '>=8.0.0'}
     dependencies:
       eventemitter3: registry.npmjs.org/eventemitter3@4.0.7
-      follow-redirects: registry.npmjs.org/follow-redirects@1.15.6(debug@4.3.2)
+      follow-redirects: registry.npmjs.org/follow-redirects@1.15.6
       requires-port: registry.npmjs.org/requires-port@1.0.0
     transitivePeerDependencies:
       - debug
@@ -3565,21 +3526,6 @@ packages:
       strip-bom: registry.npmjs.org/strip-bom@3.0.0
     dev: true
 
-  registry.npmjs.org/localtunnel@2.0.2:
-    resolution: {integrity: sha512-n418Cn5ynvJd7m/N1d9WVJISLJF/ellZnfsLnx8WBWGzxv/ntNcFkJ1o6se5quUhCplfLGBNL5tYHiq5WF3Nug==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/localtunnel/-/localtunnel-2.0.2.tgz}
-    name: localtunnel
-    version: 2.0.2
-    engines: {node: '>=8.3.0'}
-    hasBin: true
-    dependencies:
-      axios: registry.npmjs.org/axios@0.21.4(debug@4.3.2)
-      debug: registry.npmjs.org/debug@4.3.2
-      openurl: registry.npmjs.org/openurl@1.1.1
-      yargs: registry.npmjs.org/yargs@17.1.1
-    transitivePeerDependencies:
-      - supports-color
-    dev: true
-
   registry.npmjs.org/lodash.debounce@4.0.8:
     resolution: {integrity: sha512-FT1yDzDYEoYWhnSGnpE/4Kj1fLZkDFyqRb7fNt6FdYOSxlUWAtp42Eh6Wb0rGIv/m9Bgo7x4GhQbm5Ys4SG5ow==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/lodash.debounce/-/lodash.debounce-4.0.8.tgz}
     name: lodash.debounce
@@ -3851,12 +3797,6 @@ packages:
       cross-spawn: registry.npmjs.org/cross-spawn@7.0.3
       ignore: registry.npmjs.org/ignore@5.3.1
       tree-kill: registry.npmjs.org/tree-kill@1.2.2
-    dev: true
-
-  registry.npmjs.org/openurl@1.1.1:
-    resolution: {integrity: sha512-d/gTkTb1i1GKz5k3XE3XFV/PxQ1k45zDqGP2OA7YhgsaLoqm6qRvARAZOFer1fcXritWlGBRCu/UgeS4HAnXAA==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/openurl/-/openurl-1.1.1.tgz}
-    name: openurl
-    version: 1.1.1
     dev: true
 
   registry.npmjs.org/opn@5.3.0:
@@ -5413,33 +5353,11 @@ packages:
     hasBin: true
     dev: true
 
-  registry.npmjs.org/yargs-parser@20.2.9:
-    resolution: {integrity: sha512-y11nGElTIV+CT3Zv9t7VKl+Q3hTQoT9a1Qzezhhl6Rp21gJ/IVTW7Z3y9EWXhuUBC2Shnf+DX0antecpAwSP8w==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/yargs-parser/-/yargs-parser-20.2.9.tgz}
-    name: yargs-parser
-    version: 20.2.9
-    engines: {node: '>=10'}
-    dev: true
-
   registry.npmjs.org/yargs-parser@21.1.1:
     resolution: {integrity: sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/yargs-parser/-/yargs-parser-21.1.1.tgz}
     name: yargs-parser
     version: 21.1.1
     engines: {node: '>=12'}
-    dev: true
-
-  registry.npmjs.org/yargs@17.1.1:
-    resolution: {integrity: sha512-c2k48R0PwKIqKhPMWjeiF6y2xY/gPMUlro0sgxqXpbOIohWiLNXWslsootttv7E1e73QPAMQSg5FeySbVcpsPQ==, registry: https://registry.npmjs.com/, tarball: https://registry.npmjs.org/yargs/-/yargs-17.1.1.tgz}
-    name: yargs
-    version: 17.1.1
-    engines: {node: '>=12'}
-    dependencies:
-      cliui: registry.npmjs.org/cliui@7.0.4
-      escalade: registry.npmjs.org/escalade@3.1.2
-      get-caller-file: registry.npmjs.org/get-caller-file@2.0.5
-      require-directory: registry.npmjs.org/require-directory@2.1.1
-      string-width: registry.npmjs.org/string-width@4.2.3
-      y18n: registry.npmjs.org/y18n@5.0.8
-      yargs-parser: registry.npmjs.org/yargs-parser@20.2.9
     dev: true
 
   registry.npmjs.org/yargs@17.7.2:

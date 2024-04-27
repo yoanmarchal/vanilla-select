@@ -10,7 +10,8 @@ export default [
 		output: {
 			name: 'Select',
 			file: pkg.browser,
-			format: 'umd'
+			format: 'umd',
+			exports: 'default',
 		},
 		plugins: [
 			resolve(), // so Rollup can find imported modules

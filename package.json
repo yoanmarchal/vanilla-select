@@ -18,7 +18,7 @@
     "postcss": "8.4.38",
     "postcss-cli": "11.0.0",
     "regenerator-runtime": "^0.14.1",
-    "rollup": "2.0.0",
+    "rollup": "2.79.1",
     "sass": "^1.75.0"
   },
   "scripts": {

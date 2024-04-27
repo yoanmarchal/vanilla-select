@@ -1,15 +1,17 @@
 import commonjs from '@rollup/plugin-commonjs';
 import resolve from '@rollup/plugin-node-resolve';
-import pkg from './package.json';
+import pkg from './package.json' assert { type: "json" }
 
 export default [
 	// browser-friendly UMD build
 	{
+		strictDeprecations: true,
 		input: 'src/main.js',
 		output: {
 			name: 'Select',
 			file: pkg.browser,
-			format: 'umd'
+			format: 'umd',
+			exports: 'default',
 		},
 		plugins: [
 			resolve(), // so Rollup can find imported modules

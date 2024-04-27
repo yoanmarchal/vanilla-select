@@ -5,6 +5,7 @@ import pkg from './package.json';
 export default [
 	// browser-friendly UMD build
 	{
+		strictDeprecations: true,
 		input: 'src/main.js',
 		output: {
 			name: 'Select',

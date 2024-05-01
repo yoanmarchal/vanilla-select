@@ -90,8 +90,7 @@ $color:blue;
 
 $select-color: #495057;
 $select-background: #f2f2f2;
-$select-width: 220px;
-$select-height: 40px;
+$select-width: 100%;
 
 @function color-svg($svg, $color) {
   @return str-replace($svg, 'currentColor', $color);
@@ -107,7 +106,6 @@ $bs-img-hover: color-svg($bs-img, '#323232');
   font-size: 16px;
   color: $select-color;
   width: $select-width;
-  height: $select-height;
 
   &.active {
     .select-options {
@@ -123,8 +121,6 @@ $bs-img-hover: color-svg($bs-img, '#323232');
   bottom: 0;
   left: 0;
 
-  
-
   // bs
   display: inline-block;
   padding: .375rem 1.75rem .375rem .75rem;
@@ -138,21 +134,8 @@ $bs-img-hover: color-svg($bs-img, '#323232');
   
   border: 1px solid #ced4da;
   //bs
-
-
-
   padding: 8px 15px;
   transition: all 0.2s ease-in;
-
-  // icon active or not
-  &:after {
-    content: "";
-    width: 0;
-    height: 0;
-    position: absolute;
-    top: 16px;
-    right: 10px;
-  }
 
   &:hover {
     background: shade($select-background, 2) svg-url($bs-img) no-repeat right .75rem center/8px 10px;
@@ -162,11 +145,6 @@ $bs-img-hover: color-svg($bs-img, '#323232');
   &:active,
   &.active {
     background-color: shade($select-background, 5);
-
-    &:after {
-      
-      
-    }
   }
 }
 

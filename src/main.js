@@ -1,3 +1,8 @@
+const WRAPPER_CLASS = 'select'
+const CUSTOM_SELECT_CLASS = 'custom-select'
+const ACTIVE_SELECT_CLASS = 'active'
+
+
 export default class Select {
   constructor(el, options = { 
     search: false,
@@ -36,20 +41,34 @@ export default class Select {
     this.originalSelect.dispatchEvent(event);
   }
 
+  animate(callback) {
+    if (!document.startViewTransition) {
+      callback();
+      return;
+    } else {
+      document.startViewTransition(() => {
+        callback();
+      });
+    }
+  }
+
   setEvents() {
 
     this.customSelect.el.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.toggleActiveClass()
-
+      this.animate(() => {
+        this.toggleActiveClass();
+      })
     })
 
     document.addEventListener('click', (event) => {
       // Don't follow the link
       event.preventDefault();
 
-      if (!event.target.matches('.select')) {
-        this.customSelect.wrapper.classList.remove("active");
+      if (!event.target.matches(WRAPPER_CLASS)) {
+        this.animate(() => {
+          this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+        })
       }
 
     }, false);
@@ -57,11 +76,11 @@ export default class Select {
   }
 
   toggleActiveClass() {
-    if (this.customSelect.wrapper.classList.contains("active")) {
-      this.customSelect.wrapper.classList.remove("active");
+    if (this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)) {
+      this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
       this.isToggled = true;
     } else {
-      this.customSelect.wrapper.classList.add("active");
+      this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
       this.isToggled = false;
     }
   }
@@ -70,14 +89,14 @@ export default class Select {
     // creer un wrapper
     const wrapper = document.createElement("div");
     wrapper.setAttribute('id', this.originalSelect.getAttribute('id') + '-select')
-    wrapper.classList.add("select");
+    wrapper.classList.add(WRAPPER_CLASS);
     this.wrap(this.originalSelect, wrapper)
     this.customSelect.wrapper = this.originalSelect.parentElement
   }
 
   setStyledSelect() {
     const selectStyled = document.createElement(this.options.search ? "input" : "span");
-    selectStyled.classList.add("select-styled");
+    selectStyled.classList.add(CUSTOM_SELECT_CLASS);
     this.insertAfter(selectStyled, this.originalSelect)
     this.customSelect.el = this.originalSelect.nextSibling
     // set selected value from first option
@@ -89,7 +108,6 @@ export default class Select {
     if (this.options.search && this.options.search === true) {
       this.handleSearchAutocomplete()
     }
-
   }
 
   handleSearchAutocomplete() {
@@ -109,7 +127,6 @@ export default class Select {
             if (availableOptions[index].toLowerCase().includes(value.toLowerCase())) {
               console.log(availableOptions[index])
             }
-            
           }
           
         }
@@ -138,7 +155,10 @@ export default class Select {
       option.addEventListener('click', (e) => {
         e.stopPropagation();
 
-        this.toggleActiveClass();
+        this.animate(() => {
+          this.toggleActiveClass();
+        })
+
         this.originalSelect.value = this.originalSelect[0].textContent
         this.emit('change', option.textContent)
         this.customSelect.el.textContent = option.textContent

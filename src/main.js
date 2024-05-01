@@ -17,7 +17,7 @@ export default class Select {
   }
 
   init() {
-    this.originalSelect.classList.add('select-hidden')
+    this.originalSelect.setAttribute('hidden', true)
     // set search option
     if (this.originalSelect.hasAttribute("data-search")) {
       this.options.search = true
@@ -45,17 +45,12 @@ export default class Select {
     })
 
     document.addEventListener('click', (event) => {
-
-      // If the clicked element doesn't have the right selector, bail
-      if (!event.target.matches('.select')) return;
-
       // Don't follow the link
       event.preventDefault();
 
-      this.customSelect.wrapper.classList.remove("active");
-
-      // Log the clicked element in the console
-      console.log(event.target);
+      if (!event.target.matches('.select')) {
+        this.customSelect.wrapper.classList.remove("active");
+      }
 
     }, false);
 

@@ -88,14 +88,6 @@ $color:blue;
   @return if($index, str-slice($string, 1, $index - 1) + $replace + str-replace(str-slice($string, $index + str-length($search)), $search, $replace), $string);
 }
 
-.test {
-  background-color: $color;
-  width: 500px;
-  height: 500px;
-  display: block;
-}
-
-
 $select-color: #495057;
 $select-background: #f2f2f2;
 $select-width: 220px;
@@ -105,32 +97,8 @@ $select-height: 40px;
   @return str-replace($svg, 'currentColor', $color);
 }
 
-
 $bs-img:"<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><path fill='currentColor' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>";
 $bs-img-hover: color-svg($bs-img, '#323232');
-p {
-  margin-top: 200px;
-
-  a {
-    text-transform: uppercase;
-    text-decoration: none;
-    display: inline-block;
-    color: #fff;
-    padding: 5px 10px;
-    margin: 0 5px;
-    background-color: shade($select-background, 2);
-    transition: all 0.2s ease-in;
-
-    &:hover {
-      background-color: shade($select-background, 5);
-    }
-  }
-}
-
-.select-hidden {
-  display: none;
-  visibility: hidden;
-}
 
 .select {
   cursor: pointer;

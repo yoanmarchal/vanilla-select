@@ -1,75 +1,166 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Document</title>
-  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/css/bootstrap.min.css" integrity="sha384-9aIt2nRpC12Uk9gS9baDl411NQApFmC26EwAOH8WgZl5MYYxFfc+NcPb1dKGj7Sk" crossorigin="anonymous">
-  <link rel="stylesheet" href="css/select.css">
-</head>
-<body>
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<title>Document</title>
+		<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/css/bootstrap.min.css" integrity="sha384-9aIt2nRpC12Uk9gS9baDl411NQApFmC26EwAOH8WgZl5MYYxFfc+NcPb1dKGj7Sk" crossorigin="anonymous">
+		<link rel="stylesheet" href="css/select.css">
+	</head>
+	<body>
+		<div class="container">
+			<div class="row umd">
+        <div class="col-12">
+          Test umd
+        </div>
+				<div class="col-12">
+          <div class="row">
+            <div class="col-md-6">
+              <select id="autocomplete" data-search class="custom-select">
+                <option value="hide">-- Month --</option>
+                <option value="january">January</option>
+                <option value="february">February</option>
+                <option value="march">March</option>
+                <option value="april">April</option>
+                <option value="may">May</option>
+                <option value="june">June</option>
+                <option value="july">July</option>
+                <option value="august">August</option>
+                <option value="september">September</option>
+                <option value="october">October</option>
+                <option value="november">November</option>
+                <option value="december">December</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <select id="regular" class="custom-select test">
+                <option value="hide">-- Month t --</option>
+                <option value="january">January</option>
+                <option value="february">February</option>
+                <option value="march">March</option>
+                <option value="april">April</option>
+                <option value="may">May</option>
+                <option value="june">June</option>
+                <option value="july">July</option>
+                <option value="august">August</option>
+                <option value="september">September</option>
+                <option value="october">October</option>
+                <option value="november">November</option>
+                <option value="december">December</option>
+              </select>
+            </div>
 
-  <select id="month" data-search class="custom-select">
-    <option value="hide">-- Month --</option>
-    <option value="january">January</option>
-    <option value="february">February</option>
-    <option value="march">March</option>
-    <option value="april">April</option>
-    <option value="may">May</option>
-    <option value="june">June</option>
-    <option value="july">July</option>
-    <option value="august">August</option>
-    <option value="september">September</option>
-    <option value="october">October</option>
-    <option value="november">November</option>
-    <option value="december">December</option>
-  </select>
+          
+          </div>
 
-  <select id="month" class="custom-select test">
-      <option value="hide">-- Month t --</option>
-      <option value="january">January</option>
-      <option value="february">February</option>
-      <option value="march">March</option>
-      <option value="april">April</option>
-      <option value="may">May</option>
-      <option value="june">June</option>
-      <option value="july">July</option>
-      <option value="august">August</option>
-      <option value="september">September</option>
-      <option value="october">October</option>
-      <option value="november">November</option>
-      <option value="december">December</option>
-    </select>
-  
-  <button id="test">test</button>
 
-  <script src="dist/select.umd.js"></script>
-  <script >
-    document.addEventListener('DOMContentLoaded', function() {
+
+
+					
+				</div>
+
+			</div>
+
+      <div class="row esm">
+        <div class="col-12">
+          Test esm
+        </div>
+				<div class="col-12">
+          <div class="row">
+            <div class="col-md-6">
+              <select id="month" data-search class="custom-select">
+                <option value="hide">-- Month --</option>
+                <option value="january">January</option>
+                <option value="february">February</option>
+                <option value="march">March</option>
+                <option value="april">April</option>
+                <option value="may">May</option>
+                <option value="june">June</option>
+                <option value="july">July</option>
+                <option value="august">August</option>
+                <option value="september">September</option>
+                <option value="october">October</option>
+                <option value="november">November</option>
+                <option value="december">December</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <select id="month" class="custom-select test">
+                <option value="hide">-- Month t --</option>
+                <option value="january">January</option>
+                <option value="february">February</option>
+                <option value="march">March</option>
+                <option value="april">April</option>
+                <option value="may">May</option>
+                <option value="june">June</option>
+                <option value="july">July</option>
+                <option value="august">August</option>
+                <option value="september">September</option>
+                <option value="october">October</option>
+                <option value="november">November</option>
+                <option value="december">December</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <button id="test">test</button>
+            </div>
+          </div>
+				</div>
+
+			</div>
+		</div>
+
+
+		<script src="dist/select.umd.js"></script>
+		<script>
+
+			document.addEventListener('DOMContentLoaded', function () {
+
+        let selectsArray = [];
+        [].forEach.call(document.querySelectorAll('.umd select'), function (el) { // console.log('element', el)
+          const select = new Select(el)
+          el.addEventListener('change', function (e) {
+            console.log('change', e)
+            console.log(select)
+          }, false)
+            selectsArray.push(select)
+            console.log('select instance', select)
+            console.log('select instance', select.customSelect.wrapper)
+          })
+
+          console.log(selectsArray)
+
+          document.getElementById("test").addEventListener("click", function (event) { // Don't follow the link
+          event.preventDefault();
+          document.getElementById("month-select").classList.toggle('active');
+        });
+
+
+      })
+		</script>
+    <script type="module">
+      import Select from "./dist/select.esm.js";
 
       let selectsArray = [];
-      [].forEach.call(document.querySelectorAll('select'), function(el) {
-        //console.log('element', el)
-        const select = new Select(el)
-        el.addEventListener('change', function(e) {
-          console.log('change', e)
-          console.log(select)
-        }, false)
-        selectsArray.push(select)
-        console.log('select instance', select)
-        console.log('select instance', select.customSelect.wrapper)
-      })
 
-      console.log(selectsArray)
+      [].forEach.call(document.querySelectorAll('.esm select'), function (el) { // console.log('element', el)
+          const select = new Select(el)
+          el.addEventListener('change', function (e) {
+            console.log('change', e)
+            console.log(select)
+          }, false)
+            selectsArray.push(select)
+            console.log('select instance', select)
+            console.log('select instance', select.customSelect.wrapper)
+          })
 
-      document.getElementById("test").addEventListener("click", function (event) {
-        // Don't follow the link
-        event.preventDefault();
-        document.getElementById("month-select").classList.toggle('active');
-      });
+          console.log(selectsArray)
 
+          document.getElementById("test").addEventListener("click", function (event) { // Don't follow the link
+          event.preventDefault();
+          document.getElementById("month-select").classList.toggle('active');
+        });
 
-    })
-  </script>
-</body>
+    </script>
+	</body>
 </html>

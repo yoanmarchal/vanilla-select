@@ -1,5 +1,5 @@
 const WRAPPER_CLASS = 'select'
-const CUSTOM_SELECT_CLASS = 'custom-select'
+const CUSTOM_SELECT_CLASS = 'select-styled'
 const ACTIVE_SELECT_CLASS = 'active'
 
 
@@ -95,7 +95,7 @@ export default class Select {
   }
 
   setStyledSelect() {
-    const selectStyled = document.createElement(this.options.search ? "input" : "span");
+    const selectStyled = document.createElement(this.options.search ? "input" : "button");
     selectStyled.classList.add(CUSTOM_SELECT_CLASS);
     this.insertAfter(selectStyled, this.originalSelect)
     this.customSelect.el = this.originalSelect.nextSibling
@@ -117,23 +117,29 @@ export default class Select {
     }
  
     ['blur','keyup', 'change', 'click'].forEach( evt => 
-      this.customSelect.el.addEventListener(evt, function(e) { 
-        let value = e.target.value
-        if(value.length > 0) {
-          console.log(value)
-          console.log(availableOptions)
-          for (let index = 0; index < availableOptions.length; index++) {
-            const element = availableOptions[index];
-            if (availableOptions[index].toLowerCase().includes(value.toLowerCase())) {
-              console.log(availableOptions[index])
-            }
-          }
-          
-        }
-  
-      }, false)
+      this.customSelect.el.addEventListener(evt, this.handleAutocomplete(availableOptions), false)
     );
 
+  }
+
+  handleAutocomplete(availableOptions) {
+    return function (e) {
+      let value = e.target.value
+      if (value.length > 0) {
+        console.log(value)
+        console.log(availableOptions)
+        for (let index = 0; index < availableOptions.length; index++) {
+          const element = availableOptions[index]
+          if (availableOptions[index].toLowerCase().includes(value.toLowerCase())) {
+            console.log(availableOptions[index])
+            // hide other optionsItems NodeList
+           
+
+          }
+        }
+      }
+
+    }
   }
 
   setStyledOption() {

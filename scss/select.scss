@@ -99,6 +99,8 @@ $select-width: 100%;
 $bs-img:"<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><path fill='currentColor' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>";
 $bs-img-hover: color-svg($bs-img, '#323232');
 
+// TODO : refactor with prefix vselect
+
 .select {
   cursor: pointer;
   display: inline-block;
@@ -106,78 +108,81 @@ $bs-img-hover: color-svg($bs-img, '#323232');
   font-size: 16px;
   color: $select-color;
   width: $select-width;
+  height: 100%;
+  min-height: 38px;
 
   &.active {
     .select-options {
       display: block
     }
   }
-}
 
-.select-styled {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-
-  // bs
-  display: inline-block;
-  padding: .375rem 1.75rem .375rem .75rem;
-  font-size: 1rem;
-  font-weight: 400;
-  line-height: 1.5;
-  color: #495057;
-  background: $select-background svg-url($bs-img-hover) no-repeat right .75rem center/8px 10px;
-  vertical-align: middle;
-  border-radius: .25rem;
+  .select-styled {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    text-align: left;
   
-  border: 1px solid #ced4da;
-  //bs
-  padding: 8px 15px;
-  transition: all 0.2s ease-in;
-
-  &:hover {
-    background: shade($select-background, 2) svg-url($bs-img) no-repeat right .75rem center/8px 10px;
-  }
-
-  &:hover,
-  &:active,
-  &.active {
-    background-color: shade($select-background, 5);
-  }
-}
-
-.select-options {
-  display: none;
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  z-index: 999;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background-color: shade($select-background, 5);
-
-  &.active {
-    display: block !important;
-  }
-
-  li {
-    margin: 0;
-    padding: 12px 0;
-    text-indent: 15px;
-    border-top: 1px solid shade($select-background, 10);
-    transition: all 0.15s ease-in;
-
+    // bs
+    display: inline-block;
+    padding: .375rem 1.75rem .375rem .75rem;
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+    color: #495057;
+    background: $select-background svg-url($bs-img-hover) no-repeat right .75rem center/8px 10px;
+    vertical-align: middle;
+    border-radius: .25rem;
+    
+    border: 1px solid #ced4da;
+    //bs
+    padding: 8px 15px;
+    transition: all 0.2s ease-in;
+  
     &:hover {
-      color: $select-background;
-      background: $select-color;
+      background: shade($select-background, 2) svg-url($bs-img) no-repeat right .75rem center/8px 10px;
     }
-
-    &[rel="hide"] {
-      display: none;
+  
+    &:hover,
+    &:active,
+    &.active {
+      background-color: shade($select-background, 5);
+    }
+  }
+  
+  .select-options {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 999;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background-color: shade($select-background, 5);
+  
+    &.active {
+      display: block !important;
+    }
+  
+    li, option {
+      margin: 0;
+      padding: 12px 0;
+      text-indent: 15px;
+      border-top: 1px solid shade($select-background, 10);
+      transition: all 0.15s ease-in;
+  
+      &:hover, &:focus {
+        color: $select-background;
+        background: $select-color;
+      }
+  
+      &[rel="hide"] {
+        display: none;
+      }
     }
   }
 }

@@ -1,12 +1,13 @@
-const WRAPPER_CLASS = 'select'
-const CUSTOM_SELECT_CLASS = 'select-styled'
+const WRAPPER_CLASS = 'vanilla-select'
+const CUSTOM_SELECT_CLASS = 'select'
+const CUSTOM_SELECT_OPTION_CLASS = 'options'
 const ACTIVE_SELECT_CLASS = 'active'
 
 
 export default class Select {
-  constructor(el, options = { 
+  constructor(el, options = {
     search: false,
-   }) {
+  }) {
     this.options = options // options off instance
     this.originalSelect = el // original select dom
     this.selected = null // selected value
@@ -54,6 +55,10 @@ export default class Select {
 
   setEvents() {
 
+    if (this.options.search && this.options.search === true) {
+      this.handleSearchAutocomplete()
+    }
+
     this.customSelect.el.addEventListener('click', (e) => {
       e.stopPropagation();
       this.animate(() => {
@@ -65,6 +70,7 @@ export default class Select {
       // Don't follow the link
       event.preventDefault();
 
+      // click outside make custom select not toggled
       if (!event.target.matches(WRAPPER_CLASS)) {
         this.animate(() => {
           this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
@@ -72,6 +78,8 @@ export default class Select {
       }
 
     }, false);
+
+
 
   }
 
@@ -105,46 +113,36 @@ export default class Select {
     // add text from first option of select
     this.options.search ? this.customSelect.el.setAttribute('placeholder', this.selected) : this.customSelect.el.textContent = this.selected;
 
-    if (this.options.search && this.options.search === true) {
-      this.handleSearchAutocomplete()
-    }
   }
 
   handleSearchAutocomplete() {
-    let availableOptions = []
-    for (var i = 0; i < this.numberOfOptions; i++) {
-      availableOptions.push(this.originalSelect[i].textContent)
-    }
- 
-    ['blur','keyup', 'change', 'click'].forEach( evt => 
-      this.customSelect.el.addEventListener(evt, this.handleAutocomplete(availableOptions), false)
-    );
-
+    ['blur', 'keyup', 'change', 'click'].forEach(evt =>
+      this.customSelect.el.addEventListener(evt, (e) => {
+        if (evt === 'blur') {
+          setTimeout(() => {
+            this.handleAutocomplete(e);
+          }, 0);
+        } else if (evt !== 'click') {
+          this.handleAutocomplete(e);
+        }
+      })
+    )
   }
 
-  handleAutocomplete(availableOptions) {
-    return function (e) {
-      let value = e.target.value
-      if (value.length > 0) {
-        console.log(value)
-        console.log(availableOptions)
-        for (let index = 0; index < availableOptions.length; index++) {
-          const element = availableOptions[index]
-          if (availableOptions[index].toLowerCase().includes(value.toLowerCase())) {
-            console.log(availableOptions[index])
-            // hide other optionsItems NodeList
-           
-
-          }
-        }
+  handleAutocomplete(evt) {
+    let value = evt.target.value
+    this.customSelect.optionsItems.forEach((element, index) => {
+      if (element.textContent.toLowerCase().includes(value.toLowerCase())) {
+        element.style.display = 'block';
+      } else {
+        element.style.display = 'none';
       }
-
-    }
+    });
   }
 
   setStyledOption() {
     var listoptions = document.createElement("data");
-    listoptions.classList.add("select-options");
+    listoptions.classList.add(CUSTOM_SELECT_OPTION_CLASS);
     this.insertAfter(listoptions, this.customSelect.el)
 
     this.customSelect.options = this.customSelect.el.nextSibling

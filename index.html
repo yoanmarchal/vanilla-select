@@ -124,11 +124,7 @@
             console.log(select)
           }, false)
             selectsArray.push(select)
-            console.log('select instance', select)
-            console.log('select instance', select.customSelect.wrapper)
           })
-
-          console.log(selectsArray)
 
           document.getElementById("test").addEventListener("click", function (event) { // Don't follow the link
           event.preventDefault();
@@ -147,11 +143,8 @@
           const select = new Select(el)
           el.addEventListener('change', function (e) {
             console.log('change', e)
-            console.log(select)
           }, false)
             selectsArray.push(select)
-            console.log('select instance', select)
-            console.log('select instance', select.customSelect.wrapper)
           })
 
           console.log(selectsArray)

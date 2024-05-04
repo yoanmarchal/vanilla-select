@@ -101,7 +101,7 @@ $bs-img-hover: color-svg($bs-img, '#323232');
 
 // TODO : refactor with prefix vselect
 
-.select {
+.vanilla-select {
   cursor: pointer;
   display: inline-block;
   position: relative;
@@ -110,14 +110,7 @@ $bs-img-hover: color-svg($bs-img, '#323232');
   width: $select-width;
   height: 100%;
   min-height: 38px;
-
-  &.active {
-    .select-options {
-      display: block
-    }
-  }
-
-  .select-styled {
+  .select {
     position: absolute;
     top: 0;
     right: 0;
@@ -151,8 +144,8 @@ $bs-img-hover: color-svg($bs-img, '#323232');
       background-color: shade($select-background, 5);
     }
   }
-  
-  .select-options {
+
+  .options {
     display: none;
     position: absolute;
     top: 100%;
@@ -183,6 +176,11 @@ $bs-img-hover: color-svg($bs-img, '#323232');
       &[rel="hide"] {
         display: none;
       }
+    }
+  }
+  &.active {
+    .options {
+      display: block
     }
   }
 }

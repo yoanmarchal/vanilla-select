@@ -3,6 +3,8 @@ const CUSTOM_SELECT_CLASS = 'select'
 const CUSTOM_SELECT_OPTION_CLASS = 'options'
 const ACTIVE_SELECT_CLASS = 'active'
 
+import { insertAfter, wrap } from './dom'
+
 
 export default class Select {
   constructor(el, options = {
@@ -102,14 +104,14 @@ export default class Select {
     const wrapper = document.createElement("div");
     wrapper.setAttribute('id', this.originalSelect.getAttribute('id') + '-select')
     wrapper.classList.add(WRAPPER_CLASS);
-    this.wrap(this.originalSelect, wrapper)
+    wrap(this.originalSelect, wrapper)
     this.customSelect.wrapper = this.originalSelect.parentElement
   }
 
   setStyledSelect() {
     const selectStyled = document.createElement(this.options.search ? "input" : "button");
     selectStyled.classList.add(CUSTOM_SELECT_CLASS);
-    this.insertAfter(selectStyled, this.originalSelect)
+    insertAfter(selectStyled, this.originalSelect)
     this.customSelect.el = this.originalSelect.nextSibling
     // set selected value from first option
     this.selected = this.originalSelect[0].textContent
@@ -156,7 +158,7 @@ export default class Select {
   setStyledOption() {
     var listoptions = document.createElement("data");
     listoptions.classList.add(CUSTOM_SELECT_OPTION_CLASS);
-    this.insertAfter(listoptions, this.customSelect.el)
+    insertAfter(listoptions, this.customSelect.el)
 
     this.customSelect.options = this.customSelect.el.nextSibling
 
@@ -189,16 +191,4 @@ export default class Select {
     );
     this.customSelect.optionsItems = optionList
   }
-
-
-
-  insertAfter(newNode, existingNode) {
-    existingNode.parentNode.insertBefore(newNode, existingNode.nextSibling);
-  }
-
-  wrap(el, wrapper) {
-    el.parentNode.insertBefore(wrapper, el);
-    wrapper.appendChild(el);
-  }
 }
-

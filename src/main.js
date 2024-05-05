@@ -62,8 +62,15 @@ export default class Select {
     this.customSelect.el.addEventListener('click', (e) => {
       e.stopPropagation();
       this.animate(() => {
-        this.toggleActiveClass();
+        this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
       })
+    })
+
+    // capture escape key to close custom select
+    document.addEventListener("keydown", (e) => {
+      if (e.key === 'Escape') {
+        this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+      }
     })
 
     document.addEventListener('click', (event) => {
@@ -78,9 +85,6 @@ export default class Select {
       }
 
     }, false);
-
-
-
   }
 
   toggleActiveClass() {
@@ -110,6 +114,11 @@ export default class Select {
     // set selected value from first option
     this.selected = this.originalSelect[0].textContent
 
+    if (this.options.search) {
+      this.customSelect.wrapper.classList.add('search-wrapper');
+      this.customSelect.el.setAttribute('type', 'search')
+    }
+
     // add text from first option of select
     this.options.search ? this.customSelect.el.setAttribute('placeholder', this.selected) : this.customSelect.el.textContent = this.selected;
 
@@ -130,6 +139,10 @@ export default class Select {
   }
 
   handleAutocomplete(evt) {
+    if (this.isToggled == false ) { 
+      this.toggleActiveClass();
+    }
+
     let value = evt.target.value
     this.customSelect.optionsItems.forEach((element, index) => {
       if (element.textContent.toLowerCase().includes(value.toLowerCase())) {

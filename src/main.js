@@ -161,10 +161,12 @@ export default class Select {
     this.customSelect.options = this.customSelect.el.nextSibling
 
     for (var i = 0; i < this.numberOfOptions; i++) {
-      var li = document.createElement("li");
-      li.setAttribute('rel', this.originalSelect[i].value)
-      li.textContent = this.originalSelect[i].textContent
-      this.customSelect.options.appendChild(li)
+      if (this.originalSelect[i].value !== '') {
+        var li = document.createElement("li");
+        li.setAttribute('rel', this.originalSelect[i].value)
+        li.textContent = this.originalSelect[i].textContent
+        this.customSelect.options.appendChild(li)
+      }
     }
 
     var optionList = this.customSelect.options.childNodes
@@ -172,14 +174,16 @@ export default class Select {
       option.addEventListener('click', (e) => {
         e.stopPropagation();
 
+        let newContent =  option.textContent;
+
         this.animate(() => {
           this.toggleActiveClass();
         })
 
         this.originalSelect.value = this.originalSelect[0].textContent
-        this.emit('change', option.textContent)
-        this.customSelect.el.textContent = option.textContent
-        this.customSelect.el.value = option.getAttribute('rel')
+        this.emit('change', newContent)
+        this.customSelect.el.textContent = newContent
+        this.customSelect.el.value = newContent
       })
     }
     );

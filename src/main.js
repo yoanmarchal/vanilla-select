@@ -14,6 +14,7 @@ export default class Select {
     this.originalSelect = el // original select dom
     this.selected = null // selected value
     this.numberOfOptions = el.childElementCount // number of options of original select
+    this.currentOptionIndex = -1
     this.customSelect = {
       wrapper: null, // wapper of custom select
       el: null, // custom select dom
@@ -56,10 +57,28 @@ export default class Select {
   }
 
   setEvents() {
-
     if (this.options.search && this.options.search === true) {
       this.handleSearchAutocomplete()
+
+      // handle on search input & input event search & input value empty
+      this.customSelect.el.addEventListener('search', (e) => {
+        if (this.customSelect.el.value === "") {
+          // show all options & clear focus
+
+          this.customSelect.optionsItems.forEach((element, index) => {
+            element.style.display = 'block';
+            if(element.classList.contains('current')) {
+              element.classList.remove('current')
+              this.currentOptionIndex = -1
+            }
+          });
+
+        }
+      })
     }
+
+    // up down event
+    this.customSelect.el.addEventListener('keydown', this.handleKeyPress)
 
     this.customSelect.el.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -89,6 +108,71 @@ export default class Select {
     }, false);
   }
 
+  selectCurrentOption = () => {
+    const selectedOption = this.customSelect.optionsItems[this.currentOptionIndex];
+    this.selectOptionByElement(selectedOption);
+  };
+  
+  selectOptionByElement = (optionElement) => {
+    const optionValue = optionElement.textContent;
+    console.log(optionElement.textContent);
+
+    if(this.options.search && this.options.search === true) {
+      this.customSelect.el.value = optionValue;
+    } else {
+      this.customSelect.el.textContent = optionValue;
+    }
+
+    this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+    
+    this.customSelect.optionsItems.forEach(option => {
+      option.classList.remove('active');
+      option.setAttribute('aria-selected', 'false');
+    });
+  
+    optionElement.classList.add('active');
+    optionElement.setAttribute('aria-selected', 'true');
+  };
+
+  handleKeyPress = (e) => {
+    //e.preventDefault();
+    const { key } = e;
+    const openKeys = ['ArrowDown', 'ArrowUp', 'Enter', ' '];
+    if (this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)) {
+      switch (key) {
+        case 'ArrowDown':
+          this.moveFocusDown();
+          break;
+        case 'ArrowUp':
+          this.moveFocusUp();
+          break;
+        case 'Enter':
+        case ' ':
+          this.selectCurrentOption();
+        default:
+          break;
+      }
+    }
+  }
+
+  moveFocusDown = () => {
+    if (this.currentOptionIndex < this.customSelect.optionsItems.length - 1) {
+      this.currentOptionIndex++;
+    } else {
+      this.currentOptionIndex = 0;
+    }
+    this.focusCurrentOption();
+  };
+  
+  moveFocusUp = () => {
+    if (this.currentOptionIndex > 0) {
+      this.currentOptionIndex--;
+    } else {
+      this.currentOptionIndex = this.customSelect.optionsItems.length - 1;
+    }
+    this.focusCurrentOption();
+  };
+
   toggleActiveClass() {
     if (this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)) {
       this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
@@ -97,6 +181,19 @@ export default class Select {
       this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
       this.isToggled = false;
     }
+  }
+
+  focusCurrentOption() {
+    const currentOption = this.customSelect.optionsItems[this.currentOptionIndex];
+
+    currentOption.classList.add('current');
+    currentOption.focus();
+
+    this.customSelect.optionsItems.forEach((option, index) => {
+      if (option !== currentOption) {
+        option.classList.remove('current');
+      }
+    });
   }
 
   setWrapper() {
@@ -156,8 +253,9 @@ export default class Select {
   }
 
   setStyledOption() {
-    var listoptions = document.createElement("data");
+    var listoptions = document.createElement("ul");
     listoptions.classList.add(CUSTOM_SELECT_OPTION_CLASS);
+    listoptions.setAttribute('role', 'listbox')
     insertAfter(listoptions, this.customSelect.el)
 
     this.customSelect.options = this.customSelect.el.nextSibling
@@ -166,6 +264,7 @@ export default class Select {
       if (this.originalSelect[i].value !== '') {
         var li = document.createElement("li");
         li.setAttribute('rel', this.originalSelect[i].value)
+        li.setAttribute('role', 'option')
         li.textContent = this.originalSelect[i].textContent
         this.customSelect.options.appendChild(li)
       }

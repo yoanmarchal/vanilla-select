@@ -159,20 +159,16 @@ $bs-img-hover: color-svg($bs-img, '#323232');
       display: block !important;
     }
   
-    li, option {
+    li {
       margin: 0;
       padding: 12px 0;
       text-indent: 15px;
       border-top: 1px solid shade($select-background, 10);
       transition: all 0.15s ease-in;
   
-      &:hover, &:focus {
+      &:hover, &:focus, &:focus-visible,&.current {
         color: $select-background;
         background: $select-color;
-      }
-  
-      &[rel="hide"] {
-        display: none;
       }
     }
   }

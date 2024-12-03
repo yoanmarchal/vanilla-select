@@ -118,9 +118,7 @@ export default class Select {
 
       // click outside make custom select not toggled
       if (!event.target.matches(WRAPPER_CLASS)) {
-        this.animate(() => {
-          this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
-        })
+        this.hideOptions()
       }
 
     }, false);

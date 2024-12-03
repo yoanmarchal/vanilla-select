@@ -1,3 +1,5 @@
+@use "sass:math";
+
 $color:blue;
 
 /// Slightly lighten a color
@@ -17,7 +19,7 @@ $color:blue;
 /// @return {Color}
 
 @function shade($color, $percentage) {
-  @return mix(black, $color, $percentage);
+  @return mix(black, $color, $percentage * 1% );
 }
 
 //
@@ -39,7 +41,7 @@ $color:blue;
   $encoded:'';
   $slice: 2000;
   $index: 0;
-  $loops: ceil(str-length($svg)/$slice);
+  $loops: ceil(math.div(str-length($svg), $slice));
 
   @for $i from 1 through $loops {
     $chunk: str-slice($svg, $index, $index + $slice - 1);

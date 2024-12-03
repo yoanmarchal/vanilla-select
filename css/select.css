@@ -29,10 +29,10 @@
   transition: all 0.2s ease-in;
 }
 .vanilla-select .select:hover {
-  background: #ededed url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath fill='currentColor' d='M2 0L0 2h4zm0 5L0 3h4z'/%3E%3C/svg%3E") no-repeat right 0.75rem center/8px 10px;
+  background: rgb(237.16, 237.16, 237.16) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath fill='currentColor' d='M2 0L0 2h4zm0 5L0 3h4z'/%3E%3C/svg%3E") no-repeat right 0.75rem center/8px 10px;
 }
 .vanilla-select .select:hover, .vanilla-select .select:active, .vanilla-select .select.active {
-  background-color: #e6e6e6;
+  background-color: rgb(229.9, 229.9, 229.9);
 }
 .vanilla-select .options {
   display: none;
@@ -44,7 +44,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  background-color: #e6e6e6;
+  background-color: rgb(229.9, 229.9, 229.9);
 }
 .vanilla-select .options.active {
   display: block !important;
@@ -53,7 +53,7 @@
   margin: 0;
   padding: 12px 0;
   text-indent: 15px;
-  border-top: 1px solid #dadada;
+  border-top: 1px solid rgb(217.8, 217.8, 217.8);
   transition: all 0.15s ease-in;
 }
 .vanilla-select .options li:hover, .vanilla-select .options li:focus, .vanilla-select .options li:focus-visible, .vanilla-select .options li.current {

@@ -56,6 +56,22 @@ export default class Select {
     }
   }
 
+  isOptionIsVisible() {
+    return this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)
+  }
+
+  showOptions() {
+    return this.animate(() => {
+      this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
+    })
+  }
+
+  hideOptions() {
+    return this.animate(() => {
+      this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+    })
+  }
+ 
   setEvents() {
     if (this.options.search && this.options.search === true) {
       this.handleSearchAutocomplete()
@@ -82,16 +98,18 @@ export default class Select {
 
     this.customSelect.el.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.animate(() => {
-        this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
-      })
+      this.showOptions();
     })
 
     // capture escape key to close custom select
     document.addEventListener("keydown", (e) => {
       if (e.key === 'Escape') {
-        this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+        this.hideOptions()
       }
+    })
+
+    document.addEventListener("focusout", (e) => {
+      this.hideOptions()
     })
 
     document.addEventListener('click', (event) => {
@@ -123,7 +141,7 @@ export default class Select {
       this.customSelect.el.textContent = optionValue;
     }
 
-    this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+    this.hideOptions()
     
     this.customSelect.optionsItems.forEach(option => {
       option.classList.remove('active');
@@ -138,7 +156,7 @@ export default class Select {
     //e.preventDefault();
     const { key } = e;
     const openKeys = ['ArrowDown', 'ArrowUp', 'Enter', ' '];
-    if (this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)) {
+    if (openKeys.includes(key) && this.isOptionIsVisible()) {
       switch (key) {
         case 'ArrowDown':
           this.moveFocusDown();
@@ -152,7 +170,11 @@ export default class Select {
         default:
           break;
       }
-    }
+    } else { 
+      if(key === 'ArrowDown') { 
+        this.showOptions() 
+      }  
+    } 
   }
 
   moveFocusDown = () => {
@@ -174,11 +196,11 @@ export default class Select {
   };
 
   toggleActiveClass() {
-    if (this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)) {
-      this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+    if (this.isOptionIsVisible()) {
+      this.hideOptions()
       this.isToggled = true;
     } else {
-      this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
+      this.showOptions()
       this.isToggled = false;
     }
   }
@@ -236,6 +258,8 @@ export default class Select {
       })
     )
   }
+
+
 
   handleAutocomplete(evt) {
     if (this.isToggled == false ) { 

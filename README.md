@@ -34,6 +34,5 @@
 
 
 on focus if search able search
-on enter key after open close
-
+after clear search show all options 
 bug inherit reproduction add label before select

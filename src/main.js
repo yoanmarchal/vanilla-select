@@ -71,7 +71,7 @@ export default class Select {
       this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
     })
   }
- 
+
   setEvents() {
     if (this.options.search && this.options.search === true) {
       this.handleSearchAutocomplete()
@@ -83,7 +83,7 @@ export default class Select {
 
           this.customSelect.optionsItems.forEach((element, index) => {
             element.style.display = 'block';
-            if(element.classList.contains('current')) {
+            if (element.classList.contains('current')) {
               element.classList.remove('current')
               this.currentOptionIndex = -1
             }
@@ -108,44 +108,73 @@ export default class Select {
       }
     })
 
-    document.addEventListener("focusout", (e) => {
-      this.hideOptions()
-    })
+    //document.addEventListener("focusout", (e) => {
+      //this.hideOptions()
+    // })
 
-    document.addEventListener('click', (event) => {
+    // document.addEventListener('click', (event) => {
       // Don't follow the link
-      event.preventDefault();
+      //event.preventDefault();
+      
 
       // click outside make custom select not toggled
+      /*
       if (!event.target.matches(WRAPPER_CLASS)) {
+        console.log('hrere');
         this.hideOptions()
       }
+      */
+      
 
-    }, false);
+    // }, false);
+
+    var optionList = this.customSelect.options.childNodes
+    // console.log('here option', optionList);
+    optionList.forEach((option) => {
+      console.log('option', option);
+      option.addEventListener('click', (e) => {
+        console.log('click', e);
+        e.stopPropagation();
+
+        let newContent = option.textContent;
+
+        this.originalSelect.value = this.originalSelect[0].textContent
+        this.emit('change', newContent)
+
+        this.customSelect.el.textContent = newContent
+        this.customSelect.el.value = newContent
+
+        return  this.hideOptions()
+      })
+    }
+    );
+
+    this.customSelect.optionsItems = optionList
+
   }
 
   selectCurrentOption = () => {
     const selectedOption = this.customSelect.optionsItems[this.currentOptionIndex];
     this.selectOptionByElement(selectedOption);
   };
-  
-  selectOptionByElement = (optionElement) => {
-    const optionValue = optionElement.textContent;
-    console.log(optionElement.textContent);
 
-    if(this.options.search && this.options.search === true) {
+  selectOptionByElement = (optionElement) => {
+    if (!optionElement || !optionElement.textContent) {
+      return
+    }
+    const optionValue = optionElement.textContent;
+  
+    if (this.options.search && this.options.search === true) {
       this.customSelect.el.value = optionValue;
     } else {
       this.customSelect.el.textContent = optionValue;
     }
 
-    
-    
     this.customSelect.optionsItems.forEach(option => {
       option.classList.remove('active');
       option.setAttribute('aria-selected', 'false');
     });
-  
+
     optionElement.classList.add('active');
     optionElement.setAttribute('aria-selected', 'true');
 
@@ -172,11 +201,11 @@ export default class Select {
         default:
           break;
       }
-    } else { 
-      if(key === 'ArrowDown') { 
-        this.showOptions() 
-      }  
-    } 
+    } else {
+      if (key === 'ArrowDown') {
+        this.showOptions()
+      }
+    }
   }
 
   moveFocusDown = () => {
@@ -187,7 +216,7 @@ export default class Select {
     }
     this.focusCurrentOption();
   };
-  
+
   moveFocusUp = () => {
     if (this.currentOptionIndex > 0) {
       this.currentOptionIndex--;
@@ -261,10 +290,8 @@ export default class Select {
     )
   }
 
-
-
   handleAutocomplete(evt) {
-    if (this.isToggled == false ) { 
+    if (this.isToggled == false) {
       this.toggleActiveClass();
     }
 
@@ -295,25 +322,5 @@ export default class Select {
         this.customSelect.options.appendChild(li)
       }
     }
-
-    var optionList = this.customSelect.options.childNodes
-    optionList.forEach((option) => {
-      option.addEventListener('click', (e) => {
-        e.stopPropagation();
-
-        let newContent =  option.textContent;
-
-        this.animate(() => {
-          this.toggleActiveClass();
-        })
-
-        this.originalSelect.value = this.originalSelect[0].textContent
-        this.emit('change', newContent)
-        this.customSelect.el.textContent = newContent
-        this.customSelect.el.value = newContent
-      })
-    }
-    );
-    this.customSelect.optionsItems = optionList
   }
 }

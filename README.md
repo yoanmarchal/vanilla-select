@@ -34,3 +34,6 @@
 
 
 on focus if search able search
+on enter key after open close
+
+bug inherit reproduction add label before select

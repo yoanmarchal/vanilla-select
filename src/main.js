@@ -139,7 +139,7 @@ export default class Select {
       this.customSelect.el.textContent = optionValue;
     }
 
-    this.hideOptions()
+    
     
     this.customSelect.optionsItems.forEach(option => {
       option.classList.remove('active');
@@ -148,11 +148,15 @@ export default class Select {
   
     optionElement.classList.add('active');
     optionElement.setAttribute('aria-selected', 'true');
+
+
+    this.hideOptions()
   };
 
   handleKeyPress = (e) => {
     //e.preventDefault();
     const { key } = e;
+    console.log(key)
     const openKeys = ['ArrowDown', 'ArrowUp', 'Enter', ' '];
     if (openKeys.includes(key) && this.isOptionIsVisible()) {
       switch (key) {

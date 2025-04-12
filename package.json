@@ -18,7 +18,7 @@
     "postcss": "8.4.49",
     "postcss-cli": "11.0.0",
     "regenerator-runtime": "^0.14.1",
-    "rollup": "^4.29.1",
+    "rollup": "^4.40.0",
     "sass": "^1.83.0"
   },
   "scripts": {
@@ -29,8 +29,8 @@
     "production": "npm run build:sass:production && npm run build:css",
     "serve": "browser-sync start --server --files 'css/*.css, src/*.js'",
     "dev": "npm-run-all --parallel serve watch:*",
-    "build": "rollup -c --configImportAttributesKey assert",
-    "watch:js": "rollup -c -w --configImportAttributesKey assert",
+    "build": "rollup -c",
+    "watch:js": "rollup -c -w",
     "test": "node test/test.js",
     "pretest": "npm run build"
   },

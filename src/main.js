@@ -2,8 +2,9 @@ const WRAPPER_CLASS = 'vanilla-select'
 const CUSTOM_SELECT_CLASS = 'select'
 const CUSTOM_SELECT_OPTION_CLASS = 'options'
 const ACTIVE_SELECT_CLASS = 'active'
+const ACTIVE_OPTION_CLASS = 'current'
 
-import { insertAfter, wrap } from './dom'
+import { insertAfter, wrap } from './dom' 
 
 
 export default class Select {
@@ -83,8 +84,8 @@ export default class Select {
 
           this.customSelect.optionsItems.forEach((element, index) => {
             element.style.display = 'block';
-            if (element.classList.contains('current')) {
-              element.classList.remove('current')
+            if (element.classList.contains(ACTIVE_OPTION_CLASS)) {
+              element.classList.remove(ACTIVE_OPTION_CLASS)
               this.currentOptionIndex = -1
             }
           });
@@ -129,11 +130,8 @@ export default class Select {
     // }, false);
 
     var optionList = this.customSelect.options.childNodes
-    // console.log('here option', optionList);
     optionList.forEach((option) => {
-      console.log('option', option);
       option.addEventListener('click', (e) => {
-        console.log('click', e);
         e.stopPropagation();
 
         let newContent = option.textContent;
@@ -239,12 +237,12 @@ export default class Select {
   focusCurrentOption() {
     const currentOption = this.customSelect.optionsItems[this.currentOptionIndex];
 
-    currentOption.classList.add('current');
+    currentOption.classList.add(ACTIVE_OPTION_CLASS);
     currentOption.focus();
 
     this.customSelect.optionsItems.forEach((option, index) => {
       if (option !== currentOption) {
-        option.classList.remove('current');
+        option.classList.remove(ACTIVE_OPTION_CLASS);
       }
     });
   }

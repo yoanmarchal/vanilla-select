@@ -12,6 +12,11 @@ export default class Select {
     search: false,
   }) {
     this.options = options // options off instance
+  // register instance
+  if (!Select._instances) Select._instances = new Set();
+  Select._instances.add(this);
+  // ensure shared listeners installed once
+  if (!Select._sharedListenersInstalled) Select._installSharedListeners();
     this.originalSelect = el // original select dom
     this.selected = null // selected value
     this.numberOfOptions = el.childElementCount // number of options of original select
@@ -58,30 +63,46 @@ export default class Select {
   }
 
   isOptionIsVisible() {
+    console.log('isOptionIsVisible', this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS))
     return this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)
   }
 
   showOptions() {
-    return this.animate(() => {
-      this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
-    })
+    // Fermer le select ouvert précédemment s'il existe et que ce n'est pas celui-ci
+    if (Select.openedInstance && Select.openedInstance !== this) {
+      Select.openedInstance.hideOptions();
+    }
+    // Mémoriser cette instance comme ouverte
+    Select.openedInstance = this;
+
+    // Si déjà ouvert, ne rien faire
+    if (this.isOptionIsVisible()) {
+      return;
+    }
+    this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
   }
 
   hideOptions() {
-    return this.animate(() => {
-      this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
-    })
+    this.customSelect.wrapper.classList.remove(ACTIVE_SELECT_CLASS);
+    // Si c'est l'instance ouverte, la réinitialiser
+    if (Select.openedInstance === this) {
+      Select.openedInstance = null;
+    }
   }
 
   setEvents() {
     if (this.options.search && this.options.search === true) {
       this.handleSearchAutocomplete()
 
+      // Add focus event to show options
+      this.customSelect.el.addEventListener('focus', (e) => {
+        this.showOptions();
+      });
+      
       // handle on search input & input event search & input value empty
       this.customSelect.el.addEventListener('search', (e) => {
         if (this.customSelect.el.value === "") {
           // show all options & clear focus
-
           this.customSelect.optionsItems.forEach((element, index) => {
             element.style.display = 'block';
             if (element.classList.contains(ACTIVE_OPTION_CLASS)) {
@@ -89,45 +110,25 @@ export default class Select {
               this.currentOptionIndex = -1
             }
           });
-
         }
+      })
+
+      // up down event
+      this.customSelect.el.addEventListener('keydown', this.handleKeyPress)
+    } else {
+      // only for button not search input
+      this.customSelect.el.addEventListener('click', (e) => {
+        this.showOptions();
       })
     }
 
-    // up down event
-    this.customSelect.el.addEventListener('keydown', this.handleKeyPress)
 
-    this.customSelect.el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.showOptions();
-    })
+   
 
-    // capture escape key to close custom select
-    document.addEventListener("keydown", (e) => {
-      if (e.key === 'Escape') {
-        this.hideOptions()
-      }
-    })
 
-    //document.addEventListener("focusout", (e) => {
-      //this.hideOptions()
-    // })
-
-    // document.addEventListener('click', (event) => {
-      // Don't follow the link
-      //event.preventDefault();
-      
-
-      // click outside make custom select not toggled
-      /*
-      if (!event.target.matches(WRAPPER_CLASS)) {
-        console.log('hrere');
-        this.hideOptions()
-      }
-      */
-      
-
-    // }, false);
+  // Shared document-level listeners are installed once per page.
+  // They are responsible for closing the openedInstance when clicking outside
+  // or pressing Escape. See Select._installSharedListeners / _removeSharedListeners.
 
     var optionList = this.customSelect.options.childNodes
     optionList.forEach((option) => {
@@ -320,5 +321,69 @@ export default class Select {
         this.customSelect.options.appendChild(li)
       }
     }
+  }
+
+  // Destroy instance and cleanup
+  destroy() {
+    // remove from instances set
+    if (Select._instances && Select._instances.has(this)) {
+      Select._instances.delete(this);
+    }
+
+    // if no more instances, remove shared listeners
+    if (Select._instances && Select._instances.size === 0) {
+      Select._removeSharedListeners();
+    }
+
+    // remove any instance-level listeners that reference this
+    // best-effort: remove event listeners on the custom elements
+    try {
+      this.customSelect.el.replaceWith(this.customSelect.el.cloneNode(true));
+      this.customSelect.options.querySelectorAll('li').forEach(li => {
+        li.replaceWith(li.cloneNode(true));
+      });
+    } catch (e) {
+      // ignore
+    }
+
+    // restore original select visibility
+    try {
+      this.originalSelect.removeAttribute('hidden');
+    } catch (e) {}
+  }
+
+  // Shared listeners installation (one-time)
+  static _installSharedListeners() {
+    if (Select._sharedListenersInstalled) return;
+
+    Select._sharedClickHandler = (event) => {
+      if (!Select.openedInstance) return;
+      const wrapper = Select.openedInstance.customSelect.wrapper;
+      const target = event.target;
+      const isInside = wrapper.contains(target) || target.classList.contains(CUSTOM_SELECT_CLASS);
+      if (!isInside) {
+        Select.openedInstance.hideOptions();
+      }
+    };
+
+    Select._sharedKeydownHandler = (event) => {
+      if (!Select.openedInstance) return;
+      if (event.key === 'Escape') {
+        Select.openedInstance.hideOptions();
+      }
+    };
+
+    document.addEventListener('click', Select._sharedClickHandler);
+    document.addEventListener('keydown', Select._sharedKeydownHandler);
+    Select._sharedListenersInstalled = true;
+  }
+
+  static _removeSharedListeners() {
+    if (!Select._sharedListenersInstalled) return;
+    document.removeEventListener('click', Select._sharedClickHandler);
+    document.removeEventListener('keydown', Select._sharedKeydownHandler);
+    Select._sharedListenersInstalled = false;
+    Select._sharedClickHandler = null;
+    Select._sharedKeydownHandler = null;
   }
 }

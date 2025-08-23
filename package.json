@@ -13,13 +13,16 @@
     "browser-sync": "^3.0.3",
     "core-js": "^3.39.0",
     "cssnano": "7.0.6",
-    "npm-run-all2": "^7.0.2",
+  "jsdom": "^21.1.2",
+  "npm-run-all2": "^7.0.2",
+  "eslint": "^8.50.0",
     "onchange": "7.1.0",
     "postcss": "8.4.49",
     "postcss-cli": "11.0.0",
     "regenerator-runtime": "^0.14.1",
     "rollup": "^4.40.0",
-    "sass": "^1.83.0"
+    "sass": "^1.83.0",
+    "vitest": "^1.6.1"
   },
   "scripts": {
     "watch:sass": "onchange -i \"scss/**/*.scss\" -- npm run build:sass:live ",
@@ -31,8 +34,9 @@
     "dev": "npm-run-all --parallel serve watch:*",
     "build": "rollup -c",
     "watch:js": "rollup -c -w",
-    "test": "node test/test.js",
-    "pretest": "npm run build"
+  "test": "vitest run --environment jsdom --dir test",
+  "lint": "eslint \"src/**/*.js\" \"test/**/*.js\" --fix",
+  "pretest": "npm run build"
   },
   "engines": {
     "npm": "10.8.2",

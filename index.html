@@ -17,7 +17,7 @@
           <div class="row">
             <div class="col-md-6">
               
-              <select id="autocomplete" data-search class="custom-select">
+              <select id="autocomplete" search class="custom-select">
                 <option value="">-- search for Month --</option>
                 <option value="january">January</option>
                 <option value="february">February</option>
@@ -63,7 +63,7 @@
           <div class="row">
             <div class="col-md-6">
               
-              <select id="month" data-search class="custom-select">
+              <select id="month" search class="custom-select">
                 <option value="">-- search for Month --</option>
                 <option value="january">January</option>
                 <option value="february">February</option>
@@ -113,11 +113,10 @@
 			document.addEventListener('DOMContentLoaded', function () {
 
         let selectsArray = [];
-        [].forEach.call(document.querySelectorAll('.umd select'), function (el) { // console.log('element', el)
+        [].forEach.call(document.querySelectorAll('.umd select'), function (el) { 
           const select = new Select(el)
           el.addEventListener('change', function (e) {
-            console.log('change', e)
-            console.log(select)
+            // example handler: handle change event
           }, false)
             selectsArray.push(select)
           })
@@ -138,12 +137,12 @@
       [].forEach.call(document.querySelectorAll('.esm select'), function (el) { // console.log('element', el)
           const select = new Select(el)
           el.addEventListener('change', function (e) {
-            console.log('change', e)
+            // example handler: handle change event
           }, false)
             selectsArray.push(select)
           })
 
-          console.log(selectsArray)
+          // console.log(selectsArray)
 
           document.getElementById("test").addEventListener("click", function (event) { // Don't follow the link
           event.preventDefault();

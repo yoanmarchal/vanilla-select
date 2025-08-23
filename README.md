@@ -1,3 +1,6 @@
+````markdown
+[![CI](https://github.com/yoanmarchal/vanilla-select/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/yoanmarchal/vanilla-select/actions/workflows/ci.yml)
+
 # Vanilla select
 
 `npm run build` builds the library to `dist`, generating three files:
@@ -11,7 +14,7 @@
 
 `npm run dev` builds the library, then keeps rebuilding it whenever the source files change using [rollup-watch](https://github.com/rollup/rollup-watch).
 
-`npm test` builds the library, then tests it.
+`npm test` builds the library, then tests it (uses Vitest with a jsdom environment).
 
 ## Variations
 
@@ -26,6 +29,16 @@
 #### accessibility  
 
 
+## Tests & CI
+
+The test suite uses [Vitest](https://vitest.dev/) running in a `jsdom` environment. Run the tests locally with:
+
+```bash
+npm test
+```
+
+A GitHub Actions workflow is included in `.github/workflows/ci.yml` to run the tests on push and pull requests.
+
 ## License
 
 [MIT](LICENSE).
@@ -36,3 +49,4 @@
 on focus if search able search
 after clear search show all options 
 bug inherit reproduction add label before select
+````

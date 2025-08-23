@@ -9,9 +9,17 @@ import { insertAfter, wrap } from './dom'
 
 export default class Select {
   constructor(el, options = {
-    search: false,
+  search: false,
+  debug: false,
   }) {
-    this.options = options // options off instance
+  // merge default options
+  this.options = Object.assign({ search: false, debug: false }, options)
+    // handler references for cleanup
+    this._handlers = {
+      optionHandlers: []
+    };
+  // ensure arrays for various handlers
+  this._handlers.searchEventHandlers = [];
   // register instance
   if (!Select._instances) Select._instances = new Set();
   Select._instances.add(this);
@@ -31,10 +39,16 @@ export default class Select {
     this.init()
   }
 
+  _log(...args) {
+    try {
+      if (this.options && this.options.debug) console.log(...args);
+  } catch (e) { void e; }
+  }
+
   init() {
     this.originalSelect.setAttribute('hidden', true)
     // set search option
-    if (this.originalSelect.hasAttribute("data-search")) {
+  if (this.originalSelect.hasAttribute("search")) {
       this.options.search = true
     }
 
@@ -63,7 +77,6 @@ export default class Select {
   }
 
   isOptionIsVisible() {
-    console.log('isOptionIsVisible', this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS))
     return this.customSelect.wrapper.classList.contains(ACTIVE_SELECT_CLASS)
   }
 
@@ -80,6 +93,10 @@ export default class Select {
       return;
     }
     this.customSelect.wrapper.classList.add(ACTIVE_SELECT_CLASS);
+    // ARIA: mark expanded
+    try {
+      if (this.customSelect.el) this.customSelect.el.setAttribute('aria-expanded', 'true');
+  } catch (e) { void e; }
   }
 
   hideOptions() {
@@ -88,19 +105,29 @@ export default class Select {
     if (Select.openedInstance === this) {
       Select.openedInstance = null;
     }
+    // ARIA: mark collapsed and clear activedescendant
+    try {
+      if (this.customSelect.el) {
+        this.customSelect.el.setAttribute('aria-expanded', 'false');
+        this.customSelect.el.removeAttribute('aria-activedescendant');
+      }
+  } catch (e) { void e; }
   }
 
   setEvents() {
     if (this.options.search && this.options.search === true) {
       this.handleSearchAutocomplete()
 
-      // Add focus event to show options
-      this.customSelect.el.addEventListener('focus', (e) => {
-        this.showOptions();
-      });
-      
+  // Add focus and click event to show options
+  const focusHandler = (e) => this.showOptions();
+  this.customSelect.el.addEventListener('focus', focusHandler);
+  this._handlers.focusHandler = focusHandler;
+  const openClickHandler = (e) => this.showOptions();
+  this.customSelect.el.addEventListener('click', openClickHandler);
+  this._handlers.openClickHandler = openClickHandler;
+
       // handle on search input & input event search & input value empty
-      this.customSelect.el.addEventListener('search', (e) => {
+      const searchHandler = (e) => {
         if (this.customSelect.el.value === "") {
           // show all options & clear focus
           this.customSelect.optionsItems.forEach((element, index) => {
@@ -111,15 +138,23 @@ export default class Select {
             }
           });
         }
-      })
+      };
+      this.customSelect.el.addEventListener('search', searchHandler);
+      this._handlers.searchHandler = searchHandler;
 
       // up down event
       this.customSelect.el.addEventListener('keydown', this.handleKeyPress)
+      this._handlers.keydownHandler = this.handleKeyPress;
     } else {
       // only for button not search input
-      this.customSelect.el.addEventListener('click', (e) => {
+      const clickHandler = (e) => {
         this.showOptions();
-      })
+      };
+      this.customSelect.el.addEventListener('click', clickHandler);
+      this._handlers.clickHandler = clickHandler;
+      // allow keyboard navigation on non-search controls
+      this.customSelect.el.addEventListener('keydown', this.handleKeyPress);
+      this._handlers.keydownHandler = this.handleKeyPress;
     }
 
 
@@ -130,25 +165,59 @@ export default class Select {
   // They are responsible for closing the openedInstance when clicking outside
   // or pressing Escape. See Select._installSharedListeners / _removeSharedListeners.
 
-    var optionList = this.customSelect.options.childNodes
+    // Use a clean array of <li> elements (ignore text nodes) so indexes are reliable
+    const optionList = Array.from(this.customSelect.options.querySelectorAll('li'));
     optionList.forEach((option) => {
-      option.addEventListener('click', (e) => {
-        e.stopPropagation();
+      const handler = (e) => {
 
-        let newContent = option.textContent;
+        const newContent = option.textContent;
+        const value = option.getAttribute('rel') || '';
 
-        this.originalSelect.value = this.originalSelect[0].textContent
-        this.emit('change', newContent)
+        // Update original select: set matching option selected if exists
+        try {
+          const origOptions = Array.from(this.originalSelect.options || []);
+          const matching = origOptions.find(o => o.value === value);
+          if (matching) {
+            matching.selected = true;
+            this.originalSelect.value = matching.value;
+          } else {
+            // fallback: set value directly
+            this.originalSelect.value = value;
+          }
+        } catch (err) {
+          this.originalSelect.value = value;
+        }
 
-        this.customSelect.el.textContent = newContent
-        this.customSelect.el.value = newContent
+        // Update option active state and aria
+        try {
+          optionList.forEach(opt => {
+            opt.classList.remove(ACTIVE_OPTION_CLASS);
+            opt.setAttribute('aria-selected', 'false');
+          });
+          option.classList.add(ACTIVE_OPTION_CLASS);
+          option.setAttribute('aria-selected', 'true');
+          // update current index
+          this.currentOptionIndex = optionList.indexOf(option);
+  } catch (e) { void e; }
 
-        return  this.hideOptions()
-      })
-    }
-    );
+        // Emit structured change event (value + text)
+        this.emit('change', { value, text: newContent });
 
-    this.customSelect.optionsItems = optionList
+        // Update UI element (input or button)
+        if (this.options.search && this.options.search === true) {
+          this.customSelect.el.value = newContent;
+        } else {
+          this.customSelect.el.textContent = newContent;
+        }
+
+        this.hideOptions();
+      };
+      option.addEventListener('click', handler);
+      this._handlers.optionHandlers.push({ option, handler });
+    });
+
+    // Store as an Array for reliable indexing and iteration
+    this.customSelect.optionsItems = optionList;
 
   }
 
@@ -161,22 +230,45 @@ export default class Select {
     if (!optionElement || !optionElement.textContent) {
       return
     }
-    const optionValue = optionElement.textContent;
-  
+    const newText = optionElement.textContent;
+    const value = optionElement.getAttribute('rel') || '';
+
+    // Update input/button
     if (this.options.search && this.options.search === true) {
-      this.customSelect.el.value = optionValue;
+      this.customSelect.el.value = newText;
     } else {
-      this.customSelect.el.textContent = optionValue;
+      this.customSelect.el.textContent = newText;
+    }
+
+    // Update original select selection
+    try {
+      const origOptions = Array.from(this.originalSelect.options || []);
+      const matching = origOptions.find(o => o.value === value);
+      if (matching) {
+        matching.selected = true;
+        this.originalSelect.value = matching.value;
+      } else {
+        this.originalSelect.value = value;
+      }
+    } catch (err) {
+      this.originalSelect.value = value;
     }
 
     this.customSelect.optionsItems.forEach(option => {
-      option.classList.remove('active');
+      option.classList.remove(ACTIVE_OPTION_CLASS);
       option.setAttribute('aria-selected', 'false');
     });
 
-    optionElement.classList.add('active');
+    optionElement.classList.add(ACTIVE_OPTION_CLASS);
     optionElement.setAttribute('aria-selected', 'true');
 
+    // update current index
+    try {
+      this.currentOptionIndex = Array.prototype.indexOf.call(this.customSelect.optionsItems, optionElement);
+  } catch (e) { void e; }
+
+    // Emit structured change event
+    this.emit('change', { value, text: newText });
 
     this.hideOptions()
   };
@@ -184,7 +276,6 @@ export default class Select {
   handleKeyPress = (e) => {
     //e.preventDefault();
     const { key } = e;
-    console.log(key)
     const openKeys = ['ArrowDown', 'ArrowUp', 'Enter', ' '];
     if (openKeys.includes(key) && this.isOptionIsVisible()) {
       switch (key) {
@@ -195,8 +286,9 @@ export default class Select {
           this.moveFocusUp();
           break;
         case 'Enter':
-        case ' ':
+        case ' ': 
           this.selectCurrentOption();
+          break;
         default:
           break;
       }
@@ -236,16 +328,24 @@ export default class Select {
   }
 
   focusCurrentOption() {
-    const currentOption = this.customSelect.optionsItems[this.currentOptionIndex];
+    const currentOption = this.customSelect.optionsItems && this.customSelect.optionsItems[this.currentOptionIndex];
+    if (!currentOption || (currentOption.style && currentOption.style.display === 'none')) {
+      return;
+    }
 
-    currentOption.classList.add(ACTIVE_OPTION_CLASS);
-    currentOption.focus();
+  currentOption.classList.add(ACTIVE_OPTION_CLASS);
+  try { currentOption.focus(); } catch (e) { void e; }
 
-    this.customSelect.optionsItems.forEach((option, index) => {
+    this.customSelect.optionsItems.forEach((option) => {
       if (option !== currentOption) {
         option.classList.remove(ACTIVE_OPTION_CLASS);
       }
     });
+
+    // ARIA: mark active descendant
+    try {
+      if (this.customSelect.el) this.customSelect.el.setAttribute('aria-activedescendant', currentOption.getAttribute('id'));
+  } catch (e) { void e; }
   }
 
   setWrapper() {
@@ -262,8 +362,13 @@ export default class Select {
     selectStyled.classList.add(CUSTOM_SELECT_CLASS);
     insertAfter(selectStyled, this.originalSelect)
     this.customSelect.el = this.originalSelect.nextSibling
-    // set selected value from first option
-    this.selected = this.originalSelect[0].textContent
+    // set selected value from first option (guarded)
+    try {
+      const firstOpt = (this.originalSelect.options && this.originalSelect.options[0]) || this.originalSelect.querySelector('option');
+      this.selected = firstOpt ? firstOpt.textContent : '';
+    } catch (e) {
+      this.selected = '';
+    }
 
     if (this.options.search) {
       this.customSelect.wrapper.classList.add('search-wrapper');
@@ -273,54 +378,86 @@ export default class Select {
     // add text from first option of select
     this.options.search ? this.customSelect.el.setAttribute('placeholder', this.selected) : this.customSelect.el.textContent = this.selected;
 
+    // ARIA: basic attributes for the control
+    try {
+      this.customSelect.el.setAttribute('aria-haspopup', 'listbox');
+      this.customSelect.el.setAttribute('aria-expanded', 'false');
+      // aria-controls will be set after the options list is created
+  } catch (e) { void e; }
+
   }
 
   handleSearchAutocomplete() {
-    ['blur', 'keyup', 'change', 'click'].forEach(evt =>
-      this.customSelect.el.addEventListener(evt, (e) => {
+    ['blur', 'keyup', 'change', 'click'].forEach(evt => {
+      const handler = (e) => {
         if (evt === 'blur') {
           setTimeout(() => {
             this.handleAutocomplete(e);
           }, 0);
-        } else if (evt !== 'click') {
+        } else {
           this.handleAutocomplete(e);
         }
-      })
-    )
+      };
+      this.customSelect.el.addEventListener(evt, handler);
+      this._handlers.searchEventHandlers.push({ evt, handler });
+    });
   }
 
   handleAutocomplete(evt) {
-    if (this.isToggled == false) {
-      this.toggleActiveClass();
-    }
+    // Open the options panel when typing/clicking the search input
+  try { if (!this.isOptionIsVisible()) this.showOptions(); } catch (e) { void e; }
 
-    let value = evt.target.value
-    this.customSelect.optionsItems.forEach((element, index) => {
-      if (element.textContent.toLowerCase().includes(value.toLowerCase())) {
-        element.style.display = 'block';
-      } else {
-        element.style.display = 'none';
-      }
+    const value = (evt && evt.target && typeof evt.target.value === 'string') ? evt.target.value : '';
+    // show/hide options according to the filter
+    this.customSelect.optionsItems.forEach((element) => {
+      try {
+        if (element.textContent.toLowerCase().includes(value.toLowerCase())) {
+          element.style.display = 'block';
+        } else {
+          element.style.display = 'none';
+        }
+  } catch (e) { void e; }
     });
+
+    // If the currently active option is hidden by the filter, reset index so keyboard navigation restarts
+    try {
+      const current = this.customSelect.optionsItems[this.currentOptionIndex];
+      if (!current || (current.style && current.style.display === 'none')) {
+        this.currentOptionIndex = -1;
+  try { this.customSelect.el.removeAttribute('aria-activedescendant'); } catch (e) { void e; }
+      }
+  } catch (e) { void e; }
   }
 
   setStyledOption() {
     var listoptions = document.createElement("ul");
     listoptions.classList.add(CUSTOM_SELECT_OPTION_CLASS);
     listoptions.setAttribute('role', 'listbox')
+    // ensure an id for aria-controls
+    const listId = this.originalSelect.getAttribute('id') ? this.originalSelect.getAttribute('id') + '-list' : 'vanilla-select-list-' + Math.random().toString(36).slice(2,8);
+    listoptions.setAttribute('id', listId);
     insertAfter(listoptions, this.customSelect.el)
 
     this.customSelect.options = this.customSelect.el.nextSibling
 
     for (var i = 0; i < this.numberOfOptions; i++) {
-      if (this.originalSelect[i].value !== '') {
+      const origOption = (this.originalSelect.options && this.originalSelect.options[i]) || this.originalSelect.children[i];
+      if (!origOption) continue;
+      if (origOption.value !== '') {
         var li = document.createElement("li");
-        li.setAttribute('rel', this.originalSelect[i].value)
+        li.setAttribute('rel', origOption.value)
         li.setAttribute('role', 'option')
-        li.textContent = this.originalSelect[i].textContent
+        const optionId = (this.originalSelect.getAttribute('id') || 'vanilla-select') + '-opt-' + i
+        li.setAttribute('id', optionId)
+        li.textContent = origOption.textContent
         this.customSelect.options.appendChild(li)
       }
     }
+
+    // link control to list via aria-controls
+    try {
+      this.customSelect.el.setAttribute('aria-controls', listId);
+  } catch (e) { void e; }
   }
 
   // Destroy instance and cleanup
@@ -335,21 +472,45 @@ export default class Select {
       Select._removeSharedListeners();
     }
 
-    // remove any instance-level listeners that reference this
-    // best-effort: remove event listeners on the custom elements
+    // remove instance-level listeners we stored
     try {
-      this.customSelect.el.replaceWith(this.customSelect.el.cloneNode(true));
-      this.customSelect.options.querySelectorAll('li').forEach(li => {
-        li.replaceWith(li.cloneNode(true));
-      });
+  if (this._handlers.focusHandler) this.customSelect.el.removeEventListener('focus', this._handlers.focusHandler);
+  if (this._handlers.searchHandler) this.customSelect.el.removeEventListener('search', this._handlers.searchHandler);
+  if (this._handlers.keydownHandler) this.customSelect.el.removeEventListener('keydown', this._handlers.keydownHandler);
+  if (this._handlers.clickHandler) this.customSelect.el.removeEventListener('click', this._handlers.clickHandler);
+  if (this._handlers.openClickHandler) this.customSelect.el.removeEventListener('click', this._handlers.openClickHandler);
+
+      // remove option handlers
+      if (this._handlers.optionHandlers && this._handlers.optionHandlers.length) {
+        this._handlers.optionHandlers.forEach(({ option, handler }) => {
+          option.removeEventListener('click', handler);
+        });
+      }
+      // remove search/autocomplete handlers
+      if (this._handlers.searchEventHandlers && this._handlers.searchEventHandlers.length) {
+        this._handlers.searchEventHandlers.forEach(({ evt, handler }) => {
+          this.customSelect.el.removeEventListener(evt, handler);
+        });
+      }
+      // clear handlers
+      this._handlers = {};
     } catch (e) {
       // ignore
     }
 
+    // unwrap the original select from its wrapper if possible
+    try {
+      const wrapper = this.customSelect.wrapper;
+      if (wrapper && wrapper.parentNode) {
+        wrapper.parentNode.insertBefore(this.originalSelect, wrapper);
+        wrapper.remove();
+      }
+  } catch (e) { void e; }
+
     // restore original select visibility
     try {
       this.originalSelect.removeAttribute('hidden');
-    } catch (e) {}
+  } catch (e) { void e; }
   }
 
   // Shared listeners installation (one-time)

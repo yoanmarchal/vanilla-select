@@ -27,8 +27,9 @@ describe('integration: search + debounce + navigation', () => {
     let visible = s.customSelect.optionsItems.filter(i => !i.classList.contains('vs-hidden')).length
     expect(visible).toBeGreaterThan(1)
 
-    // type a query and trigger click (debounced path)
+    // type a query and trigger click (hybrid behavior: first click opens, second click triggers debounced filter)
     input.value = 'Al'
+    input.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     input.dispatchEvent(new MouseEvent('click', { bubbles: true }))
 
     // immediately, still not filtered

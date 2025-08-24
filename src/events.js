@@ -45,16 +45,23 @@ export function createDelegatedClickHandler(instance) {
 export function installSharedListeners() {
   if (installSharedListeners.installed) return;
   installSharedListeners.clickHandler = (event) => {
-    if (!installSharedListeners.openedInstance) return;
-    const wrapper = installSharedListeners.openedInstance.customSelect.wrapper;
+    // Prefer global opened instance if set, otherwise fall back to internal reference
+    const opened = (typeof window !== 'undefined' && window.__VANILLA_SELECT_OPENED_INSTANCE) ? window.__VANILLA_SELECT_OPENED_INSTANCE : installSharedListeners.openedInstance;
+    if (!opened) return;
+    const wrapper = opened.customSelect && opened.customSelect.wrapper;
     const target = event.target;
-    const isInside = wrapper.contains(target) || target.classList.contains('select');
-    if (!isInside) installSharedListeners.openedInstance.hideOptions();
+    const isInside = wrapper && wrapper.contains && wrapper.contains(target) || (target && target.classList && target.classList.contains && target.classList.contains('select'));
+    if (!isInside) {
+      try { opened.hideOptions(); } catch (e) { void e; }
+    }
   };
 
   installSharedListeners.keydownHandler = (event) => {
-    if (!installSharedListeners.openedInstance) return;
-    if (event.key === 'Escape') installSharedListeners.openedInstance.hideOptions();
+    const opened = (typeof window !== 'undefined' && window.__VANILLA_SELECT_OPENED_INSTANCE) ? window.__VANILLA_SELECT_OPENED_INSTANCE : installSharedListeners.openedInstance;
+    if (!opened) return;
+    if (event.key === 'Escape') {
+      try { opened.hideOptions(); } catch (e) { void e; }
+    }
   };
 
   document.addEventListener('click', installSharedListeners.clickHandler);

@@ -1,7 +1,9 @@
-import resolve from '@rollup/plugin-node-resolve';
+/* eslint-disable import/no-unused-modules */
+
 import { readFileSync } from 'fs';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)));
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 export default [
   // UMD build
   {
@@ -11,16 +13,16 @@ export default [
       file: pkg.browser,
       format: 'umd',
       exports: 'default',
+      treeshake: false,
     },
-    plugins: [
-      resolve(),
-    ],
+    // No plugins required for local ESM sources in this repo
+    plugins: [],
   },
   // ESM build
   {
     input: 'src/main.js',
     // rolldown validates output strictly; use an object rather than an array
     output: { file: pkg.module, format: 'es' },
-    plugins: [resolve()],
+    plugins: [],
   },
 ];

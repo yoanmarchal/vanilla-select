@@ -32,23 +32,39 @@ export function handleKeyPress(instance, e) {
 export function moveFocusDown(instance) {
   if (!instance || !instance.customSelect || !Array.isArray(instance.customSelect.optionsItems)) return;
   const items = instance.customSelect.optionsItems;
-  if (instance.currentOptionIndex < items.length - 1) {
-    instance.currentOptionIndex++;
-  } else {
-    instance.currentOptionIndex = 0;
+  if (!items.length) return;
+  // start from current index and find next visible option (wrap around)
+  let i = instance.currentOptionIndex;
+  for (let tries = 0; tries < items.length; tries++) {
+    i = (i + 1) % items.length;
+    const candidate = items[i];
+    if (candidate && !candidate.classList.contains(HIDDEN_OPTION_CLASS)) {
+      instance.currentOptionIndex = i;
+      focusCurrentOption(instance);
+      return;
+    }
   }
-  focusCurrentOption(instance);
+  // no visible option found
+  instance.currentOptionIndex = -1;
 }
 
 export function moveFocusUp(instance) {
   if (!instance || !instance.customSelect || !Array.isArray(instance.customSelect.optionsItems)) return;
   const items = instance.customSelect.optionsItems;
-  if (instance.currentOptionIndex > 0) {
-    instance.currentOptionIndex--;
-  } else {
-    instance.currentOptionIndex = items.length - 1;
+  if (!items.length) return;
+  // start from current index and find previous visible option (wrap around)
+  let i = instance.currentOptionIndex;
+  for (let tries = 0; tries < items.length; tries++) {
+    i = (i - 1 + items.length) % items.length;
+    const candidate = items[i];
+    if (candidate && !candidate.classList.contains(HIDDEN_OPTION_CLASS)) {
+      instance.currentOptionIndex = i;
+      focusCurrentOption(instance);
+      return;
+    }
   }
-  focusCurrentOption(instance);
+  // no visible option found
+  instance.currentOptionIndex = -1;
 }
 
 export function focusCurrentOption(instance) {
@@ -59,7 +75,16 @@ export function focusCurrentOption(instance) {
   }
 
   currentOption.classList.add(ACTIVE_OPTION_CLASS);
-  try { currentOption.focus(); } catch (e) { void e; }
+  try {
+    // If this is a search-enabled control, keep focus on the input so typing continues.
+    const isSearch = instance.options && instance.options.search === true;
+    if (!isSearch) {
+      try { currentOption.focus(); } catch (e) { void e; }
+    } else {
+      // ensure the option is visible in the scroll viewport
+      try { currentOption.scrollIntoView({ block: 'nearest' }); } catch (e) { void e; }
+    }
+  } catch (e) { void e; }
 
   instance.customSelect.optionsItems.forEach((option) => {
     if (option !== currentOption) {

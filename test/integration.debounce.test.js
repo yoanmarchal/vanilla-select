@@ -21,7 +21,8 @@ describe('integration: debounce', () => {
   expect(visibleCount).toBeGreaterThan(1)
 
   input.value = 'Al'
-  // use click event which is debounced in handler
+  // use click event: first click opens the select (hybrid behavior), second click triggers debounced filter
+  input.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   input.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   // immediately after click, options should not be filtered yet
   visibleCount = s.customSelect.optionsItems.filter(i => !i.classList.contains('vs-hidden')).length

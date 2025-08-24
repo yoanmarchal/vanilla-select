@@ -11,16 +11,16 @@
     "@rollup/plugin-node-resolve": "^16.0.0",
     "autoprefixer": "10.4.20",
     "browser-sync": "^3.0.3",
+    "concurrently": "^8.2.0",
     "core-js": "^3.39.0",
     "cssnano": "7.0.6",
-  "jsdom": "^21.1.2",
-  "npm-run-all2": "^7.0.2",
-  "eslint": "^8.50.0",
+    "eslint": "^8.50.0",
+    "jsdom": "^21.1.2",
     "onchange": "7.1.0",
     "postcss": "8.4.49",
     "postcss-cli": "11.0.0",
     "regenerator-runtime": "^0.14.1",
-    "rollup": "^4.40.0",
+    "rolldown": "^1.0.0-beta.33",
     "sass": "^1.83.0",
     "vitest": "^1.6.1"
   },
@@ -31,16 +31,16 @@
     "build:css": "postcss --use autoprefixer -b \"last 2 versions\" < css/select.css | postcss --use cssnano > dist/select.min.css --no-map",
     "production": "npm run build:sass:production && npm run build:css",
     "serve": "browser-sync start --server --files 'css/*.css, src/*.js'",
-    "dev": "npm-run-all --parallel serve watch:*",
-    "build": "rollup -c",
-    "watch:js": "rollup -c -w",
-  "test": "vitest run --environment jsdom --dir test",
-  "lint": "eslint \"src/**/*.js\" \"test/**/*.js\" --fix",
-  "pretest": "npm run build"
+    "dev": "concurrently \"npm run serve\" \"npm run watch:js\" \"npm run watch:sass\"",
+    "build": "rolldown -c rolldown.config.js",
+    "watch:js": "rolldown -c rolldown.config.js -w",
+    "test": "vitest run --environment jsdom --dir test",
+    "lint": "eslint \"src/**/*.js\" \"test/**/*.js\" --fix",
+    "pretest": "npm run build"
   },
   "engines": {
-    "npm": "10.8.2",
-    "node": "20.18.1"
+    "npm": "11.4.2",
+    "node": "22.14.0"
   },
   "type": "module",
   "files": [

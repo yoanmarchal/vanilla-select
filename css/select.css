@@ -68,9 +68,4 @@
   background-image: none;
 }
 
-/* Hidden option helper used by JS batching */
-.vs-hidden {
-  display: none !important;
-}
-
 /*# sourceMappingURL=select.css.map */

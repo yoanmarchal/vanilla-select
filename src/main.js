@@ -3,6 +3,7 @@ const CUSTOM_SELECT_CLASS = 'select'
 const CUSTOM_SELECT_OPTION_CLASS = 'options'
 const ACTIVE_SELECT_CLASS = 'active'
 const ACTIVE_OPTION_CLASS = 'current'
+const HIDDEN_OPTION_CLASS = 'vs-hidden'
 
 import { insertAfter, wrap } from './dom' 
 
@@ -11,9 +12,10 @@ export default class Select {
   constructor(el, options = {
   search: false,
   debug: false,
+  debounceMs: 150,
   }) {
   // merge default options
-  this.options = Object.assign({ search: false, debug: false }, options)
+  this.options = Object.assign({ search: false, debug: false, debounceMs: 150 }, options)
     // handler references for cleanup
     this._handlers = {
       optionHandlers: []
@@ -33,8 +35,12 @@ export default class Select {
       wrapper: null, // wapper of custom select
       el: null, // custom select dom
       options: null, // custom select options dom
-      optionsItems: null, // node list of custom select options dom
+  optionsItems: null, // node list of custom select options dom (DOM elements array)
+  // internal meta cache: { el, value, textLower }
+  optionsMeta: null,
     }
+  // raf id for batched visibility updates
+  this._rafVisibilityId = null;
     this.isToggled = true; // if custom select is toggled
     this.init()
   }
@@ -57,6 +63,36 @@ export default class Select {
     this.setStyledOption()
     this.setEvents()
 
+  }
+
+  // Batch visibility updates to avoid layout thrashing
+  _queueVisibilityUpdate(changes) {
+    // changes: [{ el, visible: true|false }]
+    const immediate = arguments.length > 1 ? arguments[1] : false;
+    if (immediate) {
+      try {
+        changes.forEach(({ el, visible }) => {
+          if (!el) return;
+          if (visible) el.classList.remove(HIDDEN_OPTION_CLASS);
+          else el.classList.add(HIDDEN_OPTION_CLASS);
+        });
+      } catch (e) { void e; }
+      return;
+    }
+    if (this._rafVisibilityId) cancelAnimationFrame(this._rafVisibilityId);
+    this._rafVisibilityId = requestAnimationFrame(() => {
+      try {
+        changes.forEach(({ el, visible }) => {
+          if (!el) return;
+          if (visible) {
+            el.classList.remove(HIDDEN_OPTION_CLASS);
+          } else {
+            el.classList.add(HIDDEN_OPTION_CLASS);
+          }
+        });
+      } catch (e) { void e; }
+      this._rafVisibilityId = null;
+    });
   }
 
   emit(eventName, data) {
@@ -130,8 +166,9 @@ export default class Select {
       const searchHandler = (e) => {
         if (this.customSelect.el.value === "") {
           // show all options & clear focus
-          this.customSelect.optionsItems.forEach((element, index) => {
-            element.style.display = 'block';
+          const changes = this.customSelect.optionsItems.map((element) => ({ el: element, visible: true }));
+          this._queueVisibilityUpdate(changes);
+          this.customSelect.optionsItems.forEach((element) => {
             if (element.classList.contains(ACTIVE_OPTION_CLASS)) {
               element.classList.remove(ACTIVE_OPTION_CLASS)
               this.currentOptionIndex = -1
@@ -166,58 +203,65 @@ export default class Select {
   // or pressing Escape. See Select._installSharedListeners / _removeSharedListeners.
 
     // Use a clean array of <li> elements (ignore text nodes) so indexes are reliable
-    const optionList = Array.from(this.customSelect.options.querySelectorAll('li'));
-    optionList.forEach((option) => {
-      const handler = (e) => {
+    const optionElements = Array.from(this.customSelect.options.querySelectorAll('li'));
 
-        const newContent = option.textContent;
-        const value = option.getAttribute('rel') || '';
+    // Build a small meta cache for faster filtering (text lowercased, value)
+    this.customSelect.optionsMeta = optionElements.map((el) => ({
+      el,
+      value: el.getAttribute('rel') || '',
+      textLower: (el.textContent || '').toLowerCase(),
+    }));
 
-        // Update original select: set matching option selected if exists
-        try {
-          const origOptions = Array.from(this.originalSelect.options || []);
-          const matching = origOptions.find(o => o.value === value);
-          if (matching) {
-            matching.selected = true;
-            this.originalSelect.value = matching.value;
-          } else {
-            // fallback: set value directly
-            this.originalSelect.value = value;
-          }
-        } catch (err) {
+    // Store DOM elements array for backwards compatibility (tests rely on this)
+    this.customSelect.optionsItems = optionElements;
+
+    // Delegated click handler on the UL to avoid per-li listeners
+    const delegatedHandler = (e) => {
+      const li = e.target && e.target.closest && e.target.closest('li');
+      if (!li || !this.customSelect.options.contains(li)) return;
+
+      const newContent = li.textContent;
+      const value = li.getAttribute('rel') || '';
+
+      // Update original select: set matching option selected if exists
+      try {
+        const origOptions = Array.from(this.originalSelect.options || []);
+        const matching = origOptions.find(o => o.value === value);
+        if (matching) {
+          matching.selected = true;
+          this.originalSelect.value = matching.value;
+        } else {
           this.originalSelect.value = value;
         }
+      } catch (err) { this.originalSelect.value = value; }
 
-        // Update option active state and aria
-        try {
-          optionList.forEach(opt => {
-            opt.classList.remove(ACTIVE_OPTION_CLASS);
-            opt.setAttribute('aria-selected', 'false');
-          });
-          option.classList.add(ACTIVE_OPTION_CLASS);
-          option.setAttribute('aria-selected', 'true');
-          // update current index
-          this.currentOptionIndex = optionList.indexOf(option);
-  } catch (e) { void e; }
+      // Update option active state and aria
+      try {
+        this.customSelect.optionsItems.forEach(opt => {
+          opt.classList.remove(ACTIVE_OPTION_CLASS);
+          opt.setAttribute('aria-selected', 'false');
+        });
+        li.classList.add(ACTIVE_OPTION_CLASS);
+        li.setAttribute('aria-selected', 'true');
+        // update current index
+        this.currentOptionIndex = this.customSelect.optionsItems.indexOf(li);
+      } catch (e) { void e; }
 
-        // Emit structured change event (value + text)
-        this.emit('change', { value, text: newContent });
+      // Emit structured change event (value + text)
+      this.emit('change', { value, text: newContent });
 
-        // Update UI element (input or button)
-        if (this.options.search && this.options.search === true) {
-          this.customSelect.el.value = newContent;
-        } else {
-          this.customSelect.el.textContent = newContent;
-        }
+      // Update UI element (input or button)
+      if (this.options.search && this.options.search === true) {
+        this.customSelect.el.value = newContent;
+      } else {
+        this.customSelect.el.textContent = newContent;
+      }
 
-        this.hideOptions();
-      };
-      option.addEventListener('click', handler);
-      this._handlers.optionHandlers.push({ option, handler });
-    });
+      this.hideOptions();
+    };
 
-    // Store as an Array for reliable indexing and iteration
-    this.customSelect.optionsItems = optionList;
+    this.customSelect.options.addEventListener('click', delegatedHandler);
+    this._handlers.delegatedOptionHandler = delegatedHandler;
 
   }
 
@@ -328,8 +372,8 @@ export default class Select {
   }
 
   focusCurrentOption() {
-    const currentOption = this.customSelect.optionsItems && this.customSelect.optionsItems[this.currentOptionIndex];
-    if (!currentOption || (currentOption.style && currentOption.style.display === 'none')) {
+  const currentOption = this.customSelect.optionsItems && this.customSelect.optionsItems[this.currentOptionIndex];
+  if (!currentOption || currentOption.classList.contains(HIDDEN_OPTION_CLASS)) {
       return;
     }
 
@@ -388,41 +432,75 @@ export default class Select {
   }
 
   handleSearchAutocomplete() {
+    // optional debounce for filtering (ms)
+    const debounceMs = (this.options && typeof this.options.debounceMs === 'number') ? this.options.debounceMs : 0;
+
+    // internal debounced runner
+    let debounceTimer = null;
+    const runAutocomplete = (e, immediate = false) => {
+      if (debounceMs > 0 && !immediate) {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          this.handleAutocomplete(e, false);
+          debounceTimer = null;
+        }, debounceMs);
+      } else {
+        this.handleAutocomplete(e, immediate);
+      }
+    };
+
     ['blur', 'keyup', 'change', 'click'].forEach(evt => {
       const handler = (e) => {
         if (evt === 'blur') {
+          // blur should process after focus changes
           setTimeout(() => {
-            this.handleAutocomplete(e);
+            runAutocomplete(e, true);
           }, 0);
+        } else if (evt === 'keyup' || evt === 'change') {
+          // keep immediate behavior for keyboard-driven tests and changes
+          runAutocomplete(e, true);
         } else {
-          this.handleAutocomplete(e);
+          // click and other events may be debounced
+          runAutocomplete(e, false);
         }
       };
       this.customSelect.el.addEventListener(evt, handler);
       this._handlers.searchEventHandlers.push({ evt, handler });
     });
+    // store timer to clear on destroy if needed
+    this._handlers.debounceTimer = () => { if (debounceTimer) clearTimeout(debounceTimer); };
   }
 
-  handleAutocomplete(evt) {
+  handleAutocomplete(evt, immediate = false) {
     // Open the options panel when typing/clicking the search input
   try { if (!this.isOptionIsVisible()) this.showOptions(); } catch (e) { void e; }
 
     const value = (evt && evt.target && typeof evt.target.value === 'string') ? evt.target.value : '';
-    // show/hide options according to the filter
-    this.customSelect.optionsItems.forEach((element) => {
-      try {
-        if (element.textContent.toLowerCase().includes(value.toLowerCase())) {
-          element.style.display = 'block';
-        } else {
-          element.style.display = 'none';
-        }
-  } catch (e) { void e; }
-    });
+    const valueLower = value.toLowerCase();
+
+    // show/hide options according to the filter, prefer cached meta for speed
+    const changes = [];
+    if (this.customSelect.optionsMeta && Array.isArray(this.customSelect.optionsMeta)) {
+      this.customSelect.optionsMeta.forEach((meta) => {
+        try {
+          const visible = !valueLower || meta.textLower.includes(valueLower);
+          changes.push({ el: meta.el, visible });
+        } catch (e) { void e; }
+      });
+    } else {
+      this.customSelect.optionsItems.forEach((element) => {
+        try {
+          const visible = element.textContent.toLowerCase().includes(valueLower);
+          changes.push({ el: element, visible });
+        } catch (e) { void e; }
+      });
+    }
+  this._queueVisibilityUpdate(changes, immediate);
 
     // If the currently active option is hidden by the filter, reset index so keyboard navigation restarts
     try {
       const current = this.customSelect.optionsItems[this.currentOptionIndex];
-      if (!current || (current.style && current.style.display === 'none')) {
+      if (!current || current.classList.contains(HIDDEN_OPTION_CLASS)) {
         this.currentOptionIndex = -1;
   try { this.customSelect.el.removeAttribute('aria-activedescendant'); } catch (e) { void e; }
       }
@@ -480,6 +558,11 @@ export default class Select {
   if (this._handlers.clickHandler) this.customSelect.el.removeEventListener('click', this._handlers.clickHandler);
   if (this._handlers.openClickHandler) this.customSelect.el.removeEventListener('click', this._handlers.openClickHandler);
 
+  // remove delegated option handler if present
+  if (this._handlers.delegatedOptionHandler && this.customSelect && this.customSelect.options) {
+    this.customSelect.options.removeEventListener('click', this._handlers.delegatedOptionHandler);
+  }
+
       // remove option handlers
       if (this._handlers.optionHandlers && this._handlers.optionHandlers.length) {
         this._handlers.optionHandlers.forEach(({ option, handler }) => {
@@ -492,6 +575,12 @@ export default class Select {
           this.customSelect.el.removeEventListener(evt, handler);
         });
       }
+  // clear debounce timer if created
+  try { if (this._handlers.debounceTimer) this._handlers.debounceTimer(); } catch (e) { void e; }
+  // clear options meta
+  try { this.customSelect.optionsMeta = null; } catch (e) { void e; }
+  // cancel pending RAF visibility updates
+  try { if (this._rafVisibilityId) cancelAnimationFrame(this._rafVisibilityId); } catch (e) { void e; }
       // clear handlers
       this._handlers = {};
     } catch (e) {

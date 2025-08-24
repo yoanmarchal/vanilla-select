@@ -107,14 +107,14 @@ describe('vanilla-select integration (vitest)', () => {
     // filter to no results
     ctrl.value = 'zzz'
     ctrl.dispatchEvent(new KeyboardEvent('keyup', { key: 'z', bubbles: true }))
-    const noneVisible = s.customSelect.optionsItems.every(o => o.style.display === 'none')
+  const noneVisible = s.customSelect.optionsItems.every(o => o.classList.contains('vs-hidden'))
     expect(noneVisible).toBe(true)
     expect(s.currentOptionIndex).toBe(-1)
 
     // clear filter
     ctrl.value = ''
     ctrl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Backspace', bubbles: true }))
-    const someVisible = s.customSelect.optionsItems.some(o => o.style.display !== 'none')
+  const someVisible = s.customSelect.optionsItems.some(o => !o.classList.contains('vs-hidden'))
     expect(someVisible).toBe(true)
 
     // single-match selection via keyboard

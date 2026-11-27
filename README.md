@@ -20,11 +20,42 @@
 * [TypeScript](https://github.com/rollup/rollup-starter-lib/tree/typescript) — uses [TypeScript](https://www.typescriptlang.org/) for type-safe code and transpiling
 
 
-### Todo 
+## Usage
 
-#### handle click clear on search 
-#### accessibility  
+```js
+import Select from 'vanilla-select'
 
+const select = new Select(document.querySelector('#month'))   // or new Select('#month')
+new Select('#city', { search: true })                          // or <select data-search>
+```
+
+The native `<select>` stays in the DOM (visually hidden) and remains the source of truth:
+form submission, `required` validation, `form.reset()` and `disabled` keep working.
+A first option with `value=""` or `value="hide"` is used as placeholder. `<optgroup>` and
+disabled options are supported. Options added/removed later are picked up automatically.
+
+### Events
+
+The native select dispatches `input` and `change` (bubbling) when the user picks an option.
+`event.detail` is the selected label, `select.value` the selected value.
+
+### API
+
+| Member | Description |
+| --- | --- |
+| `value` (get/set) | Current value |
+| `setValue(value, { silent })` | Select by value; `silent` skips events |
+| `open()` / `close()` / `toggle()` | Control the list |
+| `focus()` | Focus the visible control |
+| `refresh()` | Rebuild from the native options |
+| `destroy()` | Remove the custom UI, restore the native select |
+| `Select.getInstance(el)` | Get the instance attached to a select |
+
+### Accessibility
+
+Implements the WAI-ARIA combobox pattern (select-only, or editable with list autocomplete in
+search mode): arrows, Home/End, PageUp/PageDown, Enter/Space, Escape, Tab, Alt+Arrows and
+typeahead; `aria-activedescendant`, label association, live result count when searching.
 
 ## License
 

@@ -1,168 +1,789 @@
+/**
+ * Vanilla Select
+ *
+ * Progressive enhancement of a native <select> into a styled, accessible
+ * combobox (WAI-ARIA APG "select-only combobox", or "editable combobox with
+ * list autocomplete" when search is enabled).
+ *
+ * The native <select> stays in the DOM and remains the source of truth for
+ * forms: submission, `required` validation and form reset all keep working.
+ */
+
+const instances = new WeakMap()
+let uid = 0
+
+const DEFAULTS = {
+  search: false,
+  // text announced/shown when a search has no result
+  noResultsText: 'No results',
+}
+
+const PAGE_STEP = 10
+const TYPEAHEAD_DELAY = 500
+
+const isPrintableKey = (e) =>
+  e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
+
+const normalize = (str) =>
+  String(str)
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim()
+
 export default class Select {
-  constructor(el, options = { 
-    search: false,
-   }) {
-    this.options = options // options off instance
-    this.originalSelect = el // original select dom
-    this.selected = null // selected value
-    this.numberOfOptions = el.childElementCount // number of options of original select
-    this.customSelect = {
-      wrapper: null, // wapper of custom select
-      el: null, // custom select dom
-      options: null, // custom select options dom
-      optionsItems: null, // node list of custom select options dom
+  /**
+   * @param {HTMLSelectElement|string} el - a <select> element or a CSS selector
+   * @param {Partial<typeof DEFAULTS>} [options]
+   */
+  constructor(el, options = {}) {
+    const select = typeof el === 'string' ? document.querySelector(el) : el
+
+    if (!select || select.tagName !== 'SELECT') {
+      throw new TypeError('Select: expected a <select> element or a selector matching one.')
     }
-    this.isToggled = true; // if custom select is toggled
+    if (select.multiple) {
+      throw new TypeError('Select: <select multiple> is not supported.')
+    }
+
+    // Initialising the same element twice returns the existing instance
+    // instead of building a second widget on top of the first one.
+    if (instances.has(select)) {
+      return instances.get(select)
+    }
+
+    this.options = { ...DEFAULTS, ...(options || {}) }
+    if (select.hasAttribute('data-search')) {
+      this.options.search = true
+    }
+
+    this.originalSelect = select
+    this.id = select.id || `vanilla-select-${++uid}`
+    this.selected = null // label of the selected option (kept for backward compatibility)
+    this.isOpen = false
+    this.items = [] // [{ option, li, label, value, disabled }]
+    this.activeIndex = -1
+    this.customSelect = {
+      wrapper: null, // wrapper element
+      el: null, // combobox element (span-like div, or input when searching)
+      options: null, // listbox element
+      optionsItems: null, // NodeList of rendered options
+    }
+
+    this._typeahead = { text: '', timer: null }
+    this._listeners = []
+    this._syncing = false
+
+    instances.set(select, this)
     this.init()
   }
 
+  /** Returns the instance attached to a <select>, if any. */
+  static getInstance(el) {
+    return instances.get(el) || null
+  }
+
+  // ---------------------------------------------------------------------------
+  // Setup
+  // ---------------------------------------------------------------------------
+
   init() {
     this.originalSelect.classList.add('select-hidden')
-    // set search option
-    if (this.originalSelect.hasAttribute("data-search")) {
-      this.options.search = true
-    }
+    this.originalSelect.setAttribute('tabindex', '-1')
+    this.originalSelect.setAttribute('aria-hidden', 'true')
 
     this.setWrapper()
     this.setStyledSelect()
     this.setStyledOption()
     this.setEvents()
-
-  }
-
-  emit(eventName, data) {
-    this.selected = data
-    const event = new CustomEvent(eventName, { detail: data });
-    this.originalSelect.dispatchEvent(event);
-  }
-
-  setEvents() {
-
-    this.customSelect.el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleActiveClass()
-
-    })
-
-    document.addEventListener('click', (event) => {
-
-      // If the clicked element doesn't have the right selector, bail
-      if (!event.target.matches('.select')) return;
-
-      // Don't follow the link
-      event.preventDefault();
-
-      this.customSelect.wrapper.classList.remove("active");
-
-      // Log the clicked element in the console
-      console.log(event.target);
-
-    }, false);
-
-  }
-
-  toggleActiveClass() {
-    if (this.customSelect.wrapper.classList.contains("active")) {
-      this.customSelect.wrapper.classList.remove("active");
-      this.isToggled = true;
-    } else {
-      this.customSelect.wrapper.classList.add("active");
-      this.isToggled = false;
-    }
+    this.syncFromNative()
+    this.syncDisabled()
   }
 
   setWrapper() {
-    // creer un wrapper
-    const wrapper = document.createElement("div");
-    wrapper.setAttribute('id', this.originalSelect.getAttribute('id') + '-select')
-    wrapper.classList.add("select");
+    const wrapper = document.createElement('div')
+    wrapper.id = `${this.id}-select`
+    wrapper.classList.add('select')
     this.wrap(this.originalSelect, wrapper)
-    this.customSelect.wrapper = this.originalSelect.parentElement
+    this.customSelect.wrapper = wrapper
   }
 
   setStyledSelect() {
-    const selectStyled = document.createElement(this.options.search ? "input" : "span");
-    selectStyled.classList.add("select-styled");
-    this.insertAfter(selectStyled, this.originalSelect)
-    this.customSelect.el = this.originalSelect.nextSibling
-    // set selected value from first option
-    this.selected = this.originalSelect[0].textContent
+    const { search } = this.options
+    const combobox = document.createElement(search ? 'input' : 'div')
+    const listboxId = `${this.id}-listbox`
 
-    // add text from first option of select
-    this.options.search ? this.customSelect.el.setAttribute('placeholder', this.selected) : this.customSelect.el.textContent = this.selected;
+    combobox.id = `${this.id}-combobox`
+    combobox.classList.add('select-styled')
+    combobox.setAttribute('role', 'combobox')
+    combobox.setAttribute('aria-controls', listboxId)
+    combobox.setAttribute('aria-expanded', 'false')
+    combobox.setAttribute('aria-haspopup', 'listbox')
 
-    if (this.options.search && this.options.search === true) {
-      this.handleSearchAutocomplete()
+    if (search) {
+      combobox.type = 'text'
+      combobox.autocomplete = 'off'
+      combobox.spellcheck = false
+      combobox.setAttribute('aria-autocomplete', 'list')
+    } else {
+      combobox.tabIndex = 0
     }
 
-  }
-
-  handleSearchAutocomplete() {
-    let availableOptions = []
-    for (var i = 0; i < this.numberOfOptions; i++) {
-      availableOptions.push(this.originalSelect[i].textContent)
+    if (this.originalSelect.required) {
+      combobox.setAttribute('aria-required', 'true')
     }
- 
-    ['blur','keyup', 'change', 'click'].forEach( evt => 
-      this.customSelect.el.addEventListener(evt, function(e) { 
-        let value = e.target.value
-        if(value.length > 0) {
-          console.log(value)
-          console.log(availableOptions)
-          for (let index = 0; index < availableOptions.length; index++) {
-            const element = availableOptions[index];
-            if (availableOptions[index].toLowerCase().includes(value.toLowerCase())) {
-              console.log(availableOptions[index])
-            }
-            
-          }
-          
-        }
-  
-      }, false)
-    );
 
+    this.labelEl = this.findLabel()
+    if (this.labelEl) {
+      if (!this.labelEl.id) this.labelEl.id = `${this.id}-label`
+      combobox.setAttribute('aria-labelledby', this.labelEl.id)
+    } else if (this.originalSelect.getAttribute('aria-label')) {
+      combobox.setAttribute('aria-label', this.originalSelect.getAttribute('aria-label'))
+    }
+
+    this.insertAfter(combobox, this.originalSelect)
+    this.customSelect.el = combobox
   }
 
   setStyledOption() {
-    var listoptions = document.createElement("data");
-    listoptions.classList.add("select-options");
-    this.insertAfter(listoptions, this.customSelect.el)
-
-    this.customSelect.options = this.customSelect.el.nextSibling
-
-    for (var i = 0; i < this.numberOfOptions; i++) {
-      var li = document.createElement("li");
-      li.setAttribute('rel', this.originalSelect[i].value)
-      li.textContent = this.originalSelect[i].textContent
-      this.customSelect.options.appendChild(li)
+    const listbox = document.createElement('ul')
+    listbox.id = `${this.id}-listbox`
+    listbox.classList.add('select-options')
+    listbox.setAttribute('role', 'listbox')
+    listbox.tabIndex = -1
+    if (this.labelEl) {
+      listbox.setAttribute('aria-labelledby', this.labelEl.id)
+    } else if (this.originalSelect.getAttribute('aria-label')) {
+      listbox.setAttribute('aria-label', this.originalSelect.getAttribute('aria-label'))
     }
 
-    var optionList = this.customSelect.options.childNodes
-    optionList.forEach((option) => {
-      option.addEventListener('click', (e) => {
-        e.stopPropagation();
+    this.insertAfter(listbox, this.customSelect.el)
+    this.customSelect.options = listbox
 
-        this.toggleActiveClass();
-        this.originalSelect.value = this.originalSelect[0].textContent
-        this.emit('change', option.textContent)
-        this.customSelect.el.textContent = option.textContent
-        this.customSelect.el.value = option.getAttribute('rel')
-      })
+    if (this.options.search) {
+      const status = document.createElement('div')
+      status.classList.add('select-status')
+      status.setAttribute('role', 'status')
+      status.setAttribute('aria-live', 'polite')
+      this.insertAfter(status, listbox)
+      this.statusEl = status
     }
-    );
-    this.customSelect.optionsItems = optionList
+
+    this.renderOptions()
   }
 
+  /** (Re)builds the listbox from the native <option>/<optgroup> elements. */
+  renderOptions() {
+    const listbox = this.customSelect.options
+    listbox.textContent = ''
+    this.items = []
+    this.placeholder = null
 
+    const children = Array.from(this.originalSelect.children)
+    children.forEach((child, childIndex) => {
+      if (child.tagName === 'OPTGROUP') {
+        const group = document.createElement('ul')
+        const groupLabel = document.createElement('li')
+        const groupLabelId = `${this.id}-group-${childIndex}`
+        group.setAttribute('role', 'group')
+        group.setAttribute('aria-labelledby', groupLabelId)
+        group.classList.add('select-group')
+        groupLabel.id = groupLabelId
+        groupLabel.setAttribute('role', 'presentation')
+        groupLabel.classList.add('select-group-label')
+        groupLabel.textContent = child.label
+        group.appendChild(groupLabel)
+        Array.from(child.children).forEach((option) => {
+          if (option.tagName === 'OPTION') this.renderOption(option, group, child.disabled)
+        })
+        listbox.appendChild(group)
+      } else if (child.tagName === 'OPTION') {
+        if (childIndex === 0 && this.isPlaceholder(child)) {
+          this.placeholder = child
+          return
+        }
+        this.renderOption(child, listbox, false)
+      }
+    })
+
+    if (this.options.search) {
+      const empty = document.createElement('li')
+      empty.classList.add('select-empty')
+      empty.setAttribute('role', 'presentation')
+      empty.textContent = this.options.noResultsText
+      empty.hidden = true
+      listbox.appendChild(empty)
+      this.emptyEl = empty
+    }
+
+    this.customSelect.optionsItems = listbox.querySelectorAll('[role="option"]')
+
+    const placeholderText = this.placeholder ? this.placeholder.textContent.trim() : ''
+    if (this.options.search) {
+      this.customSelect.el.placeholder = placeholderText
+    } else {
+      this.customSelect.el.dataset.placeholder = placeholderText
+    }
+  }
+
+  renderOption(option, parent, groupDisabled) {
+    const index = this.items.length
+    const li = document.createElement('li')
+    const label = option.textContent.trim()
+    const disabled = option.disabled || groupDisabled
+
+    li.id = `${this.id}-option-${index}`
+    li.setAttribute('role', 'option')
+    li.setAttribute('aria-selected', 'false')
+    li.dataset.value = option.value
+    li.dataset.index = String(index)
+    // `rel` kept for backward compatibility with existing styles/scripts
+    li.setAttribute('rel', option.value)
+    li.textContent = label
+    if (disabled) li.setAttribute('aria-disabled', 'true')
+    if (option.hidden) li.hidden = true
+
+    parent.appendChild(li)
+    this.items.push({ option, li, label, value: option.value, disabled, hidden: option.hidden })
+  }
+
+  isPlaceholder(option) {
+    return option.value === '' || option.value === 'hide' || option.hidden
+  }
+
+  findLabel() {
+    const select = this.originalSelect
+    if (select.labels && select.labels.length) return select.labels[0]
+    if (select.id) {
+      const label = Array.from(document.getElementsByTagName('label')).find((l) => l.htmlFor === select.id)
+      if (label) return label
+    }
+    return select.closest('label')
+  }
+
+  // ---------------------------------------------------------------------------
+  // Events
+  // ---------------------------------------------------------------------------
+
+  listen(target, type, handler, options) {
+    target.addEventListener(type, handler, options)
+    this._listeners.push(() => target.removeEventListener(type, handler, options))
+  }
+
+  setEvents() {
+    const { el, options: listbox } = this.customSelect
+
+    this.listen(el, 'click', () => {
+      if (this.isDisabled()) return
+      if (this.options.search && this.isOpen) return // keep typing
+      this.toggle()
+    })
+    this.listen(el, 'keydown', (e) => this.onKeydown(e))
+
+    if (this.options.search) {
+      this.listen(el, 'input', () => this.onSearchInput())
+    }
+
+    // Keep focus on the combobox while interacting with the list.
+    this.listen(listbox, 'mousedown', (e) => e.preventDefault())
+    this.listen(listbox, 'click', (e) => {
+      const li = e.target.closest('[role="option"]')
+      if (!li || !listbox.contains(li)) return
+      const index = Number(li.dataset.index)
+      if (this.items[index].disabled) return
+      this.selectIndex(index)
+      this.close()
+      this.focus()
+    })
+    this.listen(listbox, 'mousemove', (e) => {
+      const li = e.target.closest('[role="option"]')
+      if (!li) return
+      const index = Number(li.dataset.index)
+      if (index !== this.activeIndex && !this.items[index].disabled) {
+        this.setActive(index, { scroll: false })
+      }
+    })
+
+    // Close when focus leaves the widget.
+    this.listen(this.customSelect.wrapper, 'focusout', (e) => {
+      if (!this.customSelect.wrapper.contains(e.relatedTarget)) {
+        this.close()
+      }
+    })
+
+    // Close on outside pointer interaction.
+    this._onDocumentPointer = (e) => {
+      if (!this.isOpen) return
+      const path = e.composedPath ? e.composedPath() : []
+      const inside = path.length
+        ? path.includes(this.customSelect.wrapper)
+        : this.customSelect.wrapper.contains(e.target)
+      if (!inside) this.close()
+    }
+    this.listen(document, 'pointerdown', this._onDocumentPointer, true)
+
+    // Clicking the <label> should focus the custom control, not the hidden select.
+    if (this.labelEl) {
+      this.listen(this.labelEl, 'click', (e) => {
+        if (e.target.closest('a, button, input, select, textarea')) return
+        e.preventDefault()
+        this.focus()
+      })
+    }
+
+    // Native select changed by other code (e.g. a framework) -> reflect it.
+    this.listen(this.originalSelect, 'change', () => {
+      if (!this._syncing) this.syncFromNative()
+    })
+
+    // Native validation: surface the error on the visible control.
+    this.listen(this.originalSelect, 'invalid', () => {
+      this.customSelect.el.setAttribute('aria-invalid', 'true')
+      this.customSelect.wrapper.classList.add('is-invalid')
+      this.focus()
+    })
+
+    const form = this.originalSelect.form
+    if (form) {
+      // reset happens after the event, so defer the sync
+      this.listen(form, 'reset', () => setTimeout(() => this.syncFromNative(), 0))
+    }
+
+    // Options added/removed/changed, or select enabled/disabled.
+    if (typeof MutationObserver !== 'undefined') {
+      this._observer = new MutationObserver((mutations) => {
+        const structural = mutations.some(
+          (m) => m.type === 'childList' || m.target !== this.originalSelect || m.attributeName !== 'disabled'
+        )
+        if (structural) this.refresh()
+        else this.syncDisabled()
+      })
+      this._observer.observe(this.originalSelect, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['disabled', 'label', 'value', 'hidden'],
+      })
+    }
+  }
+
+  onKeydown(e) {
+    if (this.isDisabled()) return
+    const { key, altKey } = e
+    const search = this.options.search
+
+    if (!this.isOpen) {
+      switch (key) {
+        case 'ArrowDown':
+        case 'ArrowUp':
+          e.preventDefault()
+          this.open()
+          if (!altKey && this.activeIndex === -1) {
+            this.setActive(key === 'ArrowDown' ? this.firstEnabled() : this.lastEnabled())
+          }
+          return
+        case 'Enter':
+        case ' ':
+          if (search && key === ' ') return // let the user type a space
+          e.preventDefault()
+          this.open()
+          return
+        case 'Home':
+        case 'End':
+          if (search) return // caret movement in the input
+          e.preventDefault()
+          this.open()
+          this.setActive(key === 'Home' ? this.firstEnabled() : this.lastEnabled())
+          return
+        case 'Escape':
+          if (search && this.customSelect.el.value) {
+            e.preventDefault()
+            this.clearSearch()
+          }
+          return
+        default:
+          if (!search && isPrintableKey(e)) {
+            e.preventDefault()
+            this.typeahead(key, { select: true })
+          }
+          return
+      }
+    }
+
+    switch (key) {
+      case 'ArrowDown':
+        e.preventDefault()
+        this.setActive(this.nextEnabled(this.activeIndex, 1))
+        return
+      case 'ArrowUp':
+        e.preventDefault()
+        if (altKey) {
+          this.commitActive()
+          this.close()
+        } else {
+          this.setActive(this.nextEnabled(this.activeIndex, -1))
+        }
+        return
+      case 'PageDown':
+        e.preventDefault()
+        this.setActive(this.nextEnabled(this.activeIndex, PAGE_STEP, true))
+        return
+      case 'PageUp':
+        e.preventDefault()
+        this.setActive(this.nextEnabled(this.activeIndex, -PAGE_STEP, true))
+        return
+      case 'Home':
+      case 'End':
+        if (search) return
+        e.preventDefault()
+        this.setActive(key === 'Home' ? this.firstEnabled() : this.lastEnabled())
+        return
+      case 'Enter':
+        e.preventDefault()
+        this.commitActive()
+        this.close()
+        return
+      case ' ':
+        if (search) return
+        e.preventDefault()
+        this.commitActive()
+        this.close()
+        return
+      case 'Escape':
+        e.preventDefault()
+        this.close()
+        return
+      case 'Tab':
+        this.commitActive()
+        this.close()
+        return
+      default:
+        if (!search && isPrintableKey(e)) {
+          e.preventDefault()
+          this.typeahead(key)
+        }
+    }
+  }
+
+  onSearchInput() {
+    const query = normalize(this.customSelect.el.value)
+    let firstMatch = -1
+    let count = 0
+
+    this.items.forEach((item, index) => {
+      const match = !item.hidden && (!query || normalize(item.label).includes(query))
+      item.li.hidden = !match
+      if (match) {
+        count++
+        if (firstMatch === -1 && !item.disabled) firstMatch = index
+      }
+    })
+
+    // hide group headers whose options are all filtered out
+    this.customSelect.options.querySelectorAll('[role="group"]').forEach((group) => {
+      group.hidden = !group.querySelector('[role="option"]:not([hidden])')
+    })
+
+    if (this.emptyEl) this.emptyEl.hidden = count > 0
+    this.announce(count ? `${count} result${count > 1 ? 's' : ''}` : this.options.noResultsText)
+
+    if (!this.isOpen) this.open()
+    this.setActive(firstMatch)
+  }
+
+  typeahead(char, { select = false } = {}) {
+    const state = this._typeahead
+    clearTimeout(state.timer)
+    state.text += char.toLowerCase()
+    state.timer = setTimeout(() => {
+      state.text = ''
+    }, TYPEAHEAD_DELAY)
+
+    // same key repeated cycles through matches; otherwise search from current
+    const allSame = state.text.split('').every((c) => c === state.text[0])
+    const term = allSame ? state.text[0] : state.text
+    const start = this.activeIndex === -1 ? 0 : this.activeIndex + (allSame || state.text.length === 1 ? 1 : 0)
+    const n = this.items.length
+
+    for (let i = 0; i < n; i++) {
+      const index = (start + i) % n
+      const item = this.items[index]
+      if (!item.disabled && !item.hidden && normalize(item.label).startsWith(normalize(term))) {
+        this.setActive(index)
+        if (select) this.selectIndex(index)
+        return
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Navigation helpers
+  // ---------------------------------------------------------------------------
+
+  isNavigable(index) {
+    const item = this.items[index]
+    return !!item && !item.disabled && !item.li.hidden
+  }
+
+  firstEnabled() {
+    return this.items.findIndex((_, i) => this.isNavigable(i))
+  }
+
+  lastEnabled() {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      if (this.isNavigable(i)) return i
+    }
+    return -1
+  }
+
+  nextEnabled(from, step, clamp = false) {
+    if (from === -1) return step > 0 ? this.firstEnabled() : this.lastEnabled()
+    const dir = step > 0 ? 1 : -1
+    let target = from
+    let moved = 0
+    for (let i = from + dir; i >= 0 && i < this.items.length; i += dir) {
+      if (this.isNavigable(i)) {
+        target = i
+        moved++
+        if (moved >= Math.abs(step)) break
+      }
+    }
+    if (!clamp && moved === 0) return from
+    return target
+  }
+
+  setActive(index, { scroll = true } = {}) {
+    const prev = this.items[this.activeIndex]
+    if (prev) prev.li.classList.remove('is-active')
+
+    this.activeIndex = index
+    const item = this.items[index]
+    const combobox = this.customSelect.el
+
+    if (!item) {
+      combobox.removeAttribute('aria-activedescendant')
+      return
+    }
+
+    item.li.classList.add('is-active')
+    if (this.isOpen) combobox.setAttribute('aria-activedescendant', item.li.id)
+    if (scroll && this.isOpen && typeof item.li.scrollIntoView === 'function') {
+      item.li.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
+  commitActive() {
+    if (this.isNavigable(this.activeIndex)) {
+      this.selectIndex(this.activeIndex)
+    } else if (this.options.search) {
+      this.restoreSearchText()
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public API
+  // ---------------------------------------------------------------------------
+
+  get value() {
+    return this.originalSelect.value
+  }
+
+  set value(value) {
+    this.setValue(value)
+  }
+
+  isDisabled() {
+    return this.originalSelect.disabled
+  }
+
+  open() {
+    if (this.isOpen || this.isDisabled()) return
+    this.isOpen = true
+    this.customSelect.wrapper.classList.add('active')
+    this.customSelect.el.setAttribute('aria-expanded', 'true')
+
+    const selectedIndex = this.items.findIndex((item) => item.option.selected)
+    this.setActive(this.isNavigable(selectedIndex) ? selectedIndex : this.activeIndex)
+  }
+
+  close() {
+    if (!this.isOpen) return
+    this.isOpen = false
+    this.customSelect.wrapper.classList.remove('active')
+    this.customSelect.el.setAttribute('aria-expanded', 'false')
+    this.customSelect.el.removeAttribute('aria-activedescendant')
+
+    if (this.options.search) {
+      this.resetFilter()
+      this.restoreSearchText()
+    }
+  }
+
+  toggle() {
+    this.isOpen ? this.close() : this.open()
+  }
+
+  /** @deprecated use toggle() */
+  toggleActiveClass() {
+    this.toggle()
+  }
+
+  focus() {
+    this.customSelect.el.focus()
+  }
+
+  /**
+   * Selects the option with the given value.
+   * @param {string} value
+   * @param {{ silent?: boolean }} [opts] - silent: don't dispatch events
+   * @returns {boolean} whether an option matched
+   */
+  setValue(value, { silent = false } = {}) {
+    const index = this.items.findIndex((item) => item.value === String(value))
+    if (index === -1) return false
+    this.selectIndex(index, { silent })
+    return true
+  }
+
+  /** Rebuilds the custom options from the native <select> (call after changing options). */
+  refresh() {
+    const wasOpen = this.isOpen
+    this.renderOptions()
+    this.syncFromNative()
+    this.syncDisabled()
+    if (wasOpen) {
+      this.isOpen = false
+      this.open()
+    }
+  }
+
+  /** Removes the custom UI and restores the native <select>. */
+  destroy() {
+    this.close()
+    this._listeners.forEach((off) => off())
+    this._listeners = []
+    if (this._observer) this._observer.disconnect()
+    clearTimeout(this._typeahead.timer)
+
+    const { wrapper } = this.customSelect
+    const select = this.originalSelect
+    select.classList.remove('select-hidden')
+    select.removeAttribute('tabindex')
+    select.removeAttribute('aria-hidden')
+    if (wrapper && wrapper.parentNode) {
+      wrapper.parentNode.insertBefore(select, wrapper)
+      wrapper.remove()
+    }
+    instances.delete(select)
+  }
+
+  // ---------------------------------------------------------------------------
+  // State sync
+  // ---------------------------------------------------------------------------
+
+  selectIndex(index, { silent = false } = {}) {
+    const item = this.items[index]
+    if (!item || item.disabled) return
+
+    const changed = !item.option.selected || this.originalSelect.value !== item.value
+    item.option.selected = true
+    this.render(index)
+
+    this.customSelect.el.removeAttribute('aria-invalid')
+    this.customSelect.wrapper.classList.remove('is-invalid')
+
+    if (changed && !silent) this.emit('change', item.label)
+  }
+
+  syncFromNative() {
+    const selectedOption = this.originalSelect.options[this.originalSelect.selectedIndex]
+    const index = this.items.findIndex((item) => item.option === selectedOption)
+    this.render(index)
+  }
+
+  syncDisabled() {
+    const disabled = this.isDisabled()
+    const el = this.customSelect.el
+    this.customSelect.wrapper.classList.toggle('is-disabled', disabled)
+    if (disabled) {
+      this.close()
+      el.setAttribute('aria-disabled', 'true')
+      if (this.options.search) el.disabled = true
+      else el.tabIndex = -1
+    } else {
+      el.removeAttribute('aria-disabled')
+      if (this.options.search) el.disabled = false
+      else el.tabIndex = 0
+    }
+  }
+
+  /** Reflects the item at `index` (or the placeholder when -1) in the UI. */
+  render(index) {
+    const item = this.items[index]
+    this.items.forEach((it, i) => it.li.setAttribute('aria-selected', String(i === index)))
+
+    this.selected = item ? item.label : null
+    this.customSelect.wrapper.classList.toggle('has-value', !!item)
+
+    if (this.options.search) {
+      this.restoreSearchText()
+    } else {
+      const el = this.customSelect.el
+      el.textContent = item ? item.label : el.dataset.placeholder || ''
+      el.classList.toggle('is-placeholder', !item)
+    }
+
+    if (item) this.setActive(index, { scroll: false })
+    else this.setActive(-1)
+  }
+
+  restoreSearchText() {
+    this.customSelect.el.value = this.selected || ''
+  }
+
+  clearSearch() {
+    this.customSelect.el.value = ''
+    this.resetFilter()
+  }
+
+  resetFilter() {
+    this.items.forEach((item) => {
+      item.li.hidden = !!item.hidden
+    })
+    this.customSelect.options.querySelectorAll('[role="group"]').forEach((group) => {
+      group.hidden = false
+    })
+    if (this.emptyEl) this.emptyEl.hidden = true
+    this.announce('')
+  }
+
+  announce(message) {
+    if (this.statusEl) this.statusEl.textContent = message
+  }
+
+  emit(eventName, data) {
+    this._syncing = true
+    try {
+      // keep native listeners (frameworks, form libs) in sync
+      this.originalSelect.dispatchEvent(new Event('input', { bubbles: true }))
+      // `detail` is the selected label (backward compatible)
+      this.originalSelect.dispatchEvent(new CustomEvent(eventName, { bubbles: true, detail: data }))
+    } finally {
+      this._syncing = false
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // DOM utils
+  // ---------------------------------------------------------------------------
 
   insertAfter(newNode, existingNode) {
-    existingNode.parentNode.insertBefore(newNode, existingNode.nextSibling);
+    existingNode.parentNode.insertBefore(newNode, existingNode.nextSibling)
   }
 
   wrap(el, wrapper) {
-    el.parentNode.insertBefore(wrapper, el);
-    wrapper.appendChild(el);
+    el.parentNode.insertBefore(wrapper, el)
+    wrapper.appendChild(el)
   }
 }
-

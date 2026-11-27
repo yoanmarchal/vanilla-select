@@ -6,10 +6,12 @@
   <title>Vanilla Select</title>
   <link rel="stylesheet" href="css/select.css">
   <style>
-    body { font-family: system-ui, sans-serif; padding: 2rem; }
+    :root { color-scheme: light dark; }
+    body { font-family: system-ui, sans-serif; padding: 2rem; background: Canvas; color: CanvasText; }
     .field { margin-bottom: 1.5rem; }
     .field label { display: block; margin-bottom: .25rem; font-weight: 600; }
-    .help { margin: .35rem 0 0; font-size: .875rem; color: #565e66; }
+    .help { margin: .35rem 0 0; font-size: .875rem; color: #565e66; color: light-dark(#565e66, #a7afba); }
+    .clip { overflow: hidden; height: 6.5rem; padding: .75rem; border: 1px dashed GrayText; border-radius: .5rem; }
   </style>
 </head>
 <body>
@@ -35,8 +37,8 @@
     </div>
 
     <div class="field">
-      <label for="season">Season (groups)</label>
-      <select id="season" name="season">
+      <label for="season">Season (groups, clearable)</label>
+      <select id="season" name="season" data-clearable>
         <option value="">-- Season --</option>
         <optgroup label="Warm">
           <option value="spring">Spring</option>
@@ -47,6 +49,21 @@
           <option value="winter">Winter</option>
         </optgroup>
       </select>
+    </div>
+
+    <div class="field">
+      <label for="city">City (inside an <code>overflow: hidden</code> box)</label>
+      <div class="clip">
+        <select id="city" name="city">
+          <option value="">-- City --</option>
+          <option value="paris">Paris</option>
+          <option value="lyon">Lyon</option>
+          <option value="marseille">Marseille</option>
+          <option value="lille">Lille</option>
+          <option value="nantes">Nantes</option>
+        </select>
+      </div>
+      <p class="help">With popover + anchor positioning support the list escapes the box; otherwise it is clipped.</p>
     </div>
 
     <div class="field">

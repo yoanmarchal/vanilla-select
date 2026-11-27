@@ -1,5 +1,3 @@
 allowBuilds:
   # native file watcher used by sass --watch
   '@parcel/watcher': true
-  # postinstall only prints a funding banner
-  core-js: false

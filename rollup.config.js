@@ -1,37 +1,23 @@
-import commonjs from '@rollup/plugin-commonjs';
-import resolve from '@rollup/plugin-node-resolve';
-import pkg from './package.json' with { type: "json" }
+import terser from '@rollup/plugin-terser'
+import pkg from './package.json' with { type: 'json' }
 
-export default [
-	// browser-friendly UMD build
-	{
-		strictDeprecations: true,
-		input: 'src/main.js',
-		output: {
-			name: 'Select',
-			file: pkg.unpkg,
-			format: 'umd',
-			exports: 'default',
-		},
-		plugins: [
-			resolve(), // so Rollup can find imported modules
-			commonjs(), // so Rollup can convert `ms` to an ES module
-			//terser()
-		]
-	},
+// No transpilation: the source targets evergreen browsers (Baseline, ES2020).
+// The library has no runtime dependencies, so no resolve/commonjs plugins either.
+const banner = `/*! ${pkg.name} v${pkg.version} | ${pkg.license} */`
 
-	// CommonJS (for Node) and ES module (for bundlers) build.
-	// (We could have three entries in the configuration array
-	// instead of two, but it's quicker to generate multiple
-	// builds from a single configuration where possible, using
-	// an array for the `output` option, where we can specify
-	// `file` and `format` for each target)
-	{
-		input: 'src/main.js',
-		//external: ['ms'], since we got not external deps
-		output: [
-			{ file: pkg.main, format: 'cjs', exports: 'default' },
-			{ file: pkg.module, format: 'es' }
-		]
-	}
-];
+export default {
+  input: 'src/main.js',
+  output: [
+    { file: pkg.module, format: 'es', sourcemap: true, banner },
+    { file: pkg.main, format: 'cjs', exports: 'default', sourcemap: true, banner },
+    { file: 'dist/select.umd.js', format: 'umd', name: 'Select', exports: 'default', sourcemap: true, banner },
+    {
+      file: pkg.unpkg, // dist/select.umd.min.js
+      format: 'umd',
+      name: 'Select',
+      exports: 'default',
+      sourcemap: true,
+      plugins: [terser({ format: { comments: /^!/ } })],
+    },
+  ],
+}

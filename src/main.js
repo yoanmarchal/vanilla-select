@@ -19,6 +19,9 @@ const DEFAULTS = {
   // validation message used when a required select still shows a placeholder
   // whose value is not empty (e.g. legacy value="hide")
   requiredMessage: 'Please select an item in the list.',
+  // show a button that resets the selection to the placeholder
+  clearable: false,
+  clearLabel: 'Clear selection',
 }
 
 // ARIA attributes authored on the native <select> that must follow the visible control
@@ -64,6 +67,9 @@ export default class Select {
     if (select.hasAttribute('data-search')) {
       this.options.search = true
     }
+    if (select.hasAttribute('data-clearable')) {
+      this.options.clearable = true
+    }
 
     this.originalSelect = select
     this.id = select.id || `vanilla-select-${++uid}`
@@ -79,7 +85,7 @@ export default class Select {
     }
 
     this._typeahead = { text: '', timer: null }
-    this._listeners = []
+    this._abort = new AbortController() // removes every listener at once on destroy()
     this._syncing = false
 
     instances.set(select, this)
@@ -103,6 +109,8 @@ export default class Select {
     this.setWrapper()
     this.setStyledSelect()
     this.setStyledOption()
+    this.setClearButton()
+    this.setPopover()
     this.setEvents()
     this.syncFromNative()
     this.syncDisabled()
@@ -292,9 +300,47 @@ export default class Select {
   // Events
   // ---------------------------------------------------------------------------
 
-  listen(target, type, handler, options) {
-    target.addEventListener(type, handler, options)
-    this._listeners.push(() => target.removeEventListener(type, handler, options))
+  setClearButton() {
+    if (!this.options.clearable) return
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.classList.add('select-clear')
+    button.setAttribute('aria-label', this.options.clearLabel)
+    button.hidden = true
+    this.customSelect.wrapper.classList.add('is-clearable')
+    this.insertAfter(button, this.customSelect.el)
+    this.clearButton = button
+  }
+
+  /**
+   * When the browser supports both the Popover API and CSS anchor positioning,
+   * render the list in the top layer, tethered to the control: it can no longer be
+   * clipped by an `overflow: hidden` ancestor and flips above when space runs out.
+   * Otherwise the list stays absolutely positioned (with a JS flip, see open()).
+   */
+  setPopover() {
+    const supported =
+      typeof HTMLElement !== 'undefined' &&
+      Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover') &&
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('position-area: block-end') &&
+      CSS.supports('width: anchor-size(width)')
+
+    this._usePopover = supported
+    if (!supported) return
+
+    const anchorName = `--vs-anchor-${this.id.replace(/[^\w-]/g, '_')}`
+    const listbox = this.customSelect.options
+    listbox.setAttribute('popover', 'manual')
+    this.customSelect.wrapper.style.setProperty('anchor-name', anchorName)
+    listbox.style.setProperty('position-anchor', anchorName)
+    this.customSelect.wrapper.classList.add('uses-popover')
+  }
+
+  listen(target, type, handler, options = {}) {
+    const opts = typeof options === 'boolean' ? { capture: options } : options
+    target.addEventListener(type, handler, { ...opts, signal: this._abort.signal })
   }
 
   setEvents() {
@@ -338,8 +384,22 @@ export default class Select {
       }
     })
 
-    // Close on outside pointer interaction.
+    if (this.clearButton) {
+      this.listen(this.clearButton, 'click', () => {
+        this.close()
+        this.clear()
+        this.focus()
+      })
+    }
+
+    // Close on outside pointer interaction. Also the cleanup point for widgets
+    // whose DOM was removed without destroy() (SPA frameworks): document-level
+    // listeners would otherwise keep the instance and its nodes alive.
     this._onDocumentPointer = (e) => {
+      if (!this.customSelect.wrapper.isConnected) {
+        this.destroy()
+        return
+      }
       if (!this.isOpen) return
       const path = e.composedPath ? e.composedPath() : []
       const inside = path.length
@@ -348,6 +408,9 @@ export default class Select {
       if (!inside) this.close()
     }
     this.listen(document, 'pointerdown', this._onDocumentPointer, true)
+    this.listen(document, 'focusin', () => {
+      if (!this.customSelect.wrapper.isConnected) this.destroy()
+    })
 
     // Clicking the <label> should focus the custom control, not the hidden select.
     if (this.labelEl) {
@@ -635,6 +698,13 @@ export default class Select {
     this.customSelect.wrapper.classList.add('active')
     this.customSelect.el.setAttribute('aria-expanded', 'true')
 
+    const listbox = this.customSelect.options
+    if (this._usePopover) {
+      if (!listbox.matches(':popover-open')) listbox.showPopover()
+    } else {
+      this.updatePlacement()
+    }
+
     const selectedIndex = this.items.findIndex((item) => item.option.selected)
     this.setActive(this.isNavigable(selectedIndex) ? selectedIndex : this.activeIndex)
   }
@@ -642,9 +712,12 @@ export default class Select {
   close() {
     if (!this.isOpen) return
     this.isOpen = false
-    this.customSelect.wrapper.classList.remove('active')
+    this.customSelect.wrapper.classList.remove('active', 'is-flipped')
     this.customSelect.el.setAttribute('aria-expanded', 'false')
     this.customSelect.el.removeAttribute('aria-activedescendant')
+
+    const listbox = this.customSelect.options
+    if (this._usePopover && listbox.matches(':popover-open')) listbox.hidePopover()
 
     if (this.options.search) {
       this.resetFilter()
@@ -654,6 +727,22 @@ export default class Select {
 
   toggle() {
     this.isOpen ? this.close() : this.open()
+  }
+
+  /**
+   * Fallback placement (no anchor positioning): open the list above the control
+   * when it does not fit below and there is more room above.
+   */
+  updatePlacement() {
+    const { wrapper, options: listbox } = this.customSelect
+    if (typeof window === 'undefined' || typeof wrapper.getBoundingClientRect !== 'function') return
+    wrapper.classList.remove('is-flipped')
+    const rect = wrapper.getBoundingClientRect()
+    const listHeight = listbox.offsetHeight
+    const viewport = window.innerHeight || document.documentElement.clientHeight
+    const below = viewport - rect.bottom
+    const above = rect.top
+    if (listHeight > below && above > below) wrapper.classList.add('is-flipped')
   }
 
   /** @deprecated use toggle() */
@@ -673,9 +762,30 @@ export default class Select {
    */
   setValue(value, { silent = false } = {}) {
     const index = this.items.findIndex((item) => item.value === String(value))
-    if (index === -1) return false
+    if (index === -1) {
+      if (this.placeholder && this.placeholder.value === String(value)) {
+        this.clear({ silent })
+        return true
+      }
+      return false
+    }
     this.selectIndex(index, { silent })
     return true
+  }
+
+  /**
+   * Resets the selection to the placeholder option (or to no selection when the
+   * select has no placeholder).
+   * @param {{ silent?: boolean }} [opts] - silent: don't dispatch events
+   */
+  clear({ silent = false } = {}) {
+    const select = this.originalSelect
+    const before = select.value
+    if (this.placeholder) this.placeholder.selected = true
+    else select.selectedIndex = -1
+    this.render(-1)
+    if (this.options.search) this.resetFilter()
+    if (!silent && select.value !== before) this.emit('change', '')
   }
 
   /** Rebuilds the custom options from the native <select> (call after changing options). */
@@ -693,9 +803,10 @@ export default class Select {
 
   /** Removes the custom UI and restores the native <select>. */
   destroy() {
+    if (this._destroyed) return
+    this._destroyed = true
     this.close()
-    this._listeners.forEach((off) => off())
-    this._listeners = []
+    this._abort.abort()
     if (this._observer) this._observer.disconnect()
     clearTimeout(this._typeahead.timer)
 
@@ -759,6 +870,7 @@ export default class Select {
 
     this.selected = item ? item.label : null
     this.customSelect.wrapper.classList.toggle('has-value', !!item)
+    if (this.clearButton) this.clearButton.hidden = !item
 
     if (this.options.search) {
       this.restoreSearchText()

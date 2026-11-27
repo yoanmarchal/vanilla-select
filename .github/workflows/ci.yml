@@ -24,10 +24,6 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # pretest builds JS + CSS, then runs the test suite
+      # pretest builds JS + CSS; the suite also checks the published entry points
+      # and that the shipped CSS only styles .select* elements
       - run: pnpm test
-      - name: Shipped CSS only contains component selectors
-        run: |
-          if grep -oE '(^|})[^{}]+\{' dist/select.min.css | sed 's/^}//; s/{$//' | tr ',' '\n' | grep -vE '^\s*(@|\.select|to|from|[0-9]+%)' ; then
-            echo "::error::dist/select.min.css styles elements outside .select*"; exit 1
-          fi

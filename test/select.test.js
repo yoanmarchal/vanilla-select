@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
 const { window } = dom
-for (const key of ['document', 'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'HTMLElement', 'Option']) {
+for (const key of ['document', 'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'HTMLElement', 'Option', 'AbortController']) {
   globalThis[key] = window[key]
 }
 
@@ -221,4 +221,70 @@ test('does not clear a custom validity set by user code', () => {
   instance.setValue('jan')
   assert.equal(select.validationMessage, 'custom error')
   select.setCustomValidity('')
+})
+
+test('clearable: button resets to the placeholder and fires change', () => {
+  instance.destroy()
+  select.setAttribute('data-clearable', '')
+  instance = new Select(select)
+  const button = instance.customSelect.wrapper.querySelector('.select-clear')
+  assert.ok(button)
+  assert.equal(button.getAttribute('aria-label'), 'Clear selection')
+  assert.equal(button.hidden, true) // nothing to clear yet
+
+  instance.setValue('jan')
+  assert.equal(button.hidden, false)
+
+  const events = []
+  select.addEventListener('change', (e) => events.push(e.detail))
+  button.click()
+  assert.equal(select.value, '')
+  assert.equal(instance.customSelect.el.textContent, '-- pick --')
+  assert.equal(button.hidden, true)
+  assert.deepEqual(events, [''])
+  assert.equal(document.activeElement, instance.customSelect.el)
+})
+
+test('setValue("") selects the placeholder', () => {
+  instance.setValue('mar')
+  assert.equal(instance.setValue(''), true)
+  assert.equal(select.value, '')
+  assert.equal(listbox.querySelector('[aria-selected="true"]'), null)
+})
+
+test('clear() on a select without placeholder leaves no selection', () => {
+  document.body.innerHTML = '<select id="n"><option value="a">A</option><option value="b">B</option></select>'
+  const el = document.getElementById('n')
+  const inst = new Select(el)
+  inst.clear()
+  assert.equal(el.selectedIndex, -1)
+  assert.equal(inst.selected, null)
+})
+
+test('auto-destroys when its DOM was removed without destroy()', () => {
+  const wrapper = instance.customSelect.wrapper
+  wrapper.remove()
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+  assert.equal(Select.getInstance(select), null)
+})
+
+test('destroy() removes listeners (no reaction afterwards)', () => {
+  const el = instance.customSelect.el
+  instance.destroy()
+  el.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  assert.equal(el.getAttribute('aria-expanded'), 'false')
+  instance.destroy() // idempotent
+})
+
+test('fallback placement flips the list above when there is no room below', () => {
+  const wrapper = instance.customSelect.wrapper
+  wrapper.getBoundingClientRect = () => ({ top: 700, bottom: 740, left: 0, right: 200, width: 200, height: 40 })
+  Object.defineProperty(listbox, 'offsetHeight', { configurable: true, get: () => 250 })
+  window.innerHeight = 768
+  globalThis.window = window
+  instance.open()
+  assert.ok(wrapper.classList.contains('is-flipped'))
+  instance.close()
+  assert.ok(!wrapper.classList.contains('is-flipped'))
+  delete globalThis.window
 })

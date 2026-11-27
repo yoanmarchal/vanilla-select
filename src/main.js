@@ -16,7 +16,15 @@ const DEFAULTS = {
   search: false,
   // text announced/shown when a search has no result
   noResultsText: 'No results',
+  // validation message used when a required select still shows a placeholder
+  // whose value is not empty (e.g. legacy value="hide")
+  requiredMessage: 'Please select an item in the list.',
 }
+
+// ARIA attributes authored on the native <select> that must follow the visible control
+const FORWARDED_ARIA = ['aria-describedby', 'aria-errormessage']
+
+let warnedHidePlaceholder = false
 
 const PAGE_STEP = 10
 const TYPEAHEAD_DELAY = 500
@@ -129,10 +137,6 @@ export default class Select {
       combobox.tabIndex = 0
     }
 
-    if (this.originalSelect.required) {
-      combobox.setAttribute('aria-required', 'true')
-    }
-
     this.labelEl = this.findLabel()
     if (this.labelEl) {
       if (!this.labelEl.id) this.labelEl.id = `${this.id}-label`
@@ -143,6 +147,22 @@ export default class Select {
 
     this.insertAfter(combobox, this.originalSelect)
     this.customSelect.el = combobox
+    this.syncAria()
+  }
+
+  /** Mirrors required state and help/error references from the native select. */
+  syncAria() {
+    const select = this.originalSelect
+    const el = this.customSelect.el
+
+    if (select.required) el.setAttribute('aria-required', 'true')
+    else el.removeAttribute('aria-required')
+
+    FORWARDED_ARIA.forEach((name) => {
+      const value = select.getAttribute(name)
+      if (value) el.setAttribute(name, value)
+      else el.removeAttribute(name)
+    })
   }
 
   setStyledOption() {
@@ -200,6 +220,13 @@ export default class Select {
       } else if (child.tagName === 'OPTION') {
         if (childIndex === 0 && this.isPlaceholder(child)) {
           this.placeholder = child
+          if (child.value !== '' && !warnedHidePlaceholder && typeof console !== 'undefined') {
+            warnedHidePlaceholder = true
+            console.warn(
+              `Select: placeholder option with value="${child.value}" is deprecated, use value="" ` +
+                'so native `required` validation recognises it as empty.'
+            )
+          }
           return
         }
         this.renderOption(child, listbox, false)
@@ -352,18 +379,23 @@ export default class Select {
     // Options added/removed/changed, or select enabled/disabled.
     if (typeof MutationObserver !== 'undefined') {
       this._observer = new MutationObserver((mutations) => {
-        const structural = mutations.some(
-          (m) => m.type === 'childList' || m.target !== this.originalSelect || m.attributeName !== 'disabled'
-        )
-        if (structural) this.refresh()
-        else this.syncDisabled()
+        // attribute changes on the <select> itself only need a state sync;
+        // anything touching options/optgroups needs a rebuild
+        const structural = mutations.some((m) => m.type !== 'attributes' || m.target !== this.originalSelect)
+        if (structural) {
+          this.refresh()
+        } else {
+          this.syncDisabled()
+          this.syncAria()
+          this.updateValidity()
+        }
       })
       this._observer.observe(this.originalSelect, {
         childList: true,
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ['disabled', 'label', 'value', 'hidden'],
+        attributeFilter: ['disabled', 'label', 'value', 'hidden', 'required', ...FORWARDED_ARIA],
       })
     }
   }
@@ -652,6 +684,7 @@ export default class Select {
     this.renderOptions()
     this.syncFromNative()
     this.syncDisabled()
+    this.syncAria()
     if (wasOpen) {
       this.isOpen = false
       this.open()
@@ -671,6 +704,7 @@ export default class Select {
     select.classList.remove('select-hidden')
     select.removeAttribute('tabindex')
     select.removeAttribute('aria-hidden')
+    if (this._ownsValidity) select.setCustomValidity('')
     if (wrapper && wrapper.parentNode) {
       wrapper.parentNode.insertBefore(select, wrapper)
       wrapper.remove()
@@ -736,6 +770,30 @@ export default class Select {
 
     if (item) this.setActive(index, { scroll: false })
     else this.setActive(-1)
+
+    this.updateValidity()
+  }
+
+  /**
+   * Native `required` only treats an empty value as missing. A placeholder with a
+   * non-empty value (legacy value="hide") would pass validation, so flag it ourselves.
+   * Only clears a custom validity message this instance set, never one from user code.
+   */
+  updateValidity() {
+    const select = this.originalSelect
+    if (typeof select.setCustomValidity !== 'function') return
+
+    const placeholderSelected =
+      !!this.placeholder && this.placeholder.selected && this.placeholder.value !== ''
+    const invalid = select.required && !select.disabled && placeholderSelected
+
+    if (invalid) {
+      select.setCustomValidity(this.options.requiredMessage)
+      this._ownsValidity = true
+    } else if (this._ownsValidity) {
+      select.setCustomValidity('')
+      this._ownsValidity = false
+    }
   }
 
   restoreSearchText() {

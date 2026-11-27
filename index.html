@@ -9,13 +9,14 @@
     body { font-family: system-ui, sans-serif; padding: 2rem; }
     .field { margin-bottom: 1.5rem; }
     .field label { display: block; margin-bottom: .25rem; font-weight: 600; }
+    .help { margin: .35rem 0 0; font-size: .875rem; color: #565e66; }
   </style>
 </head>
 <body>
   <form id="demo">
     <div class="field">
       <label for="month">Month (searchable, required)</label>
-      <select id="month" name="month" data-search required>
+      <select id="month" name="month" data-search required aria-describedby="month-help">
         <option value="">-- Month --</option>
         <option value="january">January</option>
         <option value="february">February</option>
@@ -30,12 +31,13 @@
         <option value="november">November</option>
         <option value="december">December</option>
       </select>
+      <p id="month-help" class="help">Type to filter. August is closed this year.</p>
     </div>
 
     <div class="field">
       <label for="season">Season (groups)</label>
       <select id="season" name="season">
-        <option value="hide">-- Season --</option>
+        <option value="">-- Season --</option>
         <optgroup label="Warm">
           <option value="spring">Spring</option>
           <option value="summer">Summer</option>

@@ -1,9 +1,59 @@
 {
   "name": "vanilla-select",
   "version": "1.0.0",
-  "main": "dist/select.cjs.js",
+  "description": "Accessible, dependency-free enhancement of the native <select> (WAI-ARIA combobox, keyboard, search).",
+  "keywords": [
+    "select",
+    "combobox",
+    "dropdown",
+    "accessibility",
+    "a11y",
+    "aria",
+    "vanilla-js"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yoanmarchal/vanilla-select.git"
+  },
+  "homepage": "https://github.com/yoanmarchal/vanilla-select#readme",
+  "bugs": "https://github.com/yoanmarchal/vanilla-select/issues",
+  "type": "module",
+  "main": "dist/select.cjs",
   "module": "dist/select.esm.js",
-  "browser": "dist/select.umd.js",
+  "unpkg": "dist/select.umd.js",
+  "jsdelivr": "dist/select.umd.js",
+  "style": "dist/select.min.css",
+  "exports": {
+    ".": {
+      "import": "./dist/select.esm.js",
+      "require": "./dist/select.cjs",
+      "default": "./dist/select.esm.js"
+    },
+    "./style.css": "./dist/select.min.css",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist"
+  ],
+  "packageManager": "pnpm@11.17.0",
+  "scripts": {
+    "watch:sass": "onchange -i \"scss/**/*.scss\" -- npm run build:sass:live ",
+    "build:sass:live": "sass --load-path scss scss/select.scss css/select.css",
+    "build:sass:production": "sass --no-source-map --load-path scss scss/select.scss css/select.css",
+    "build:css": "postcss --use autoprefixer -b \"last 2 versions\" < css/select.css | postcss --use cssnano > dist/select.min.css --no-map",
+    "production": "npm run build:sass:production && npm run build:css",
+    "serve": "browser-sync start --server --files 'css/*.css, src/*.js'",
+    "dev": "npm-run-all --parallel serve watch:*",
+    "build": "rollup -c && npm run production",
+    "watch:js": "rollup -c -w",
+    "test": "node --test \"test/**/*.test.js\"",
+    "pretest": "npm run build",
+    "prepublishOnly": "npm test"
+  },
   "devDependencies": {
     "@babel/core": "^7.24.4",
     "@babel/preset-env": "^7.24.4",
@@ -21,22 +71,5 @@
     "regenerator-runtime": "^0.14.1",
     "rollup": "4.17.0",
     "sass": "^1.75.0"
-  },
-  "scripts": {
-    "watch:sass": "onchange -i \"scss/**/*.scss\" -- npm run build:sass:live ",
-    "build:sass:live": "sass --load-path scss scss/select.scss css/select.css",
-    "build:sass:production": "sass --no-source-map --load-path scss scss/select.scss css/select.css",
-    "build:css": "postcss --use autoprefixer -b \"last 2 versions\" < css/select.css | postcss --use cssnano > dist/select.min.css --no-map",
-    "production": "npm run build:sass:production && npm run build:css",
-    "serve": "browser-sync start --server --files 'css/*.css, src/*.js'",
-    "dev": "npm-run-all --parallel serve watch:*",
-    "build": "rollup -c",
-    "watch:js": "rollup -c -w",
-    "test": "node --test \"test/**/*.test.js\"",
-    "pretest": "npm run build"
-  },
-  "type": "module",
-  "files": [
-    "dist"
-  ]
+  }
 }

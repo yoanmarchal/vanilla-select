@@ -174,3 +174,51 @@ test('search mode filters and selects', () => {
   key('Escape')
   assert.equal(combobox.value, 'March') // restored on close
 })
+
+test('forwards aria-describedby / aria-errormessage and keeps them in sync', async () => {
+  instance.destroy()
+  select.setAttribute('aria-describedby', 'help')
+  instance = new Select(select)
+  combobox = instance.customSelect.el
+  assert.equal(combobox.getAttribute('aria-describedby'), 'help')
+  assert.equal(combobox.getAttribute('aria-required'), 'true')
+
+  select.setAttribute('aria-describedby', 'help other')
+  select.setAttribute('aria-errormessage', 'err')
+  select.required = false
+  await new Promise((r) => setTimeout(r, 10))
+  assert.equal(combobox.getAttribute('aria-describedby'), 'help other')
+  assert.equal(combobox.getAttribute('aria-errormessage'), 'err')
+  assert.equal(combobox.hasAttribute('aria-required'), false)
+})
+
+test('legacy value="hide" placeholder does not satisfy required', () => {
+  document.body.innerHTML = `
+    <select id="h" required>
+      <option value="hide">-- pick --</option>
+      <option value="a">A</option>
+    </select>`
+  const el = document.getElementById('h')
+  const warn = console.warn
+  console.warn = () => {}
+  const inst = new Select(el)
+  console.warn = warn
+
+  assert.equal(el.checkValidity(), false)
+  inst.setValue('a')
+  assert.equal(el.checkValidity(), true)
+
+  el.selectedIndex = 0
+  el.dispatchEvent(new Event('change'))
+  assert.equal(el.checkValidity(), false)
+
+  inst.destroy()
+  assert.equal(el.validationMessage, '') // custom validity cleaned up
+})
+
+test('does not clear a custom validity set by user code', () => {
+  select.setCustomValidity('custom error')
+  instance.setValue('jan')
+  assert.equal(select.validationMessage, 'custom error')
+  select.setCustomValidity('')
+})

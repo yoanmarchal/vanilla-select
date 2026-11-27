@@ -1,25 +1,20 @@
-.test {
-  background-color: blue;
-  width: 500px;
-  height: 500px;
-  display: block;
-}
-
-p {
-  margin-top: 200px;
-}
-p a {
-  text-transform: uppercase;
-  text-decoration: none;
-  display: inline-block;
-  color: #fff;
-  padding: 5px 10px;
-  margin: 0 5px;
-  background-color: rgb(93.0039215686%, 93.0039215686%, 93.0039215686%);
-  transition: all 0.2s ease-in;
-}
-p a:hover {
-  background-color: rgb(90.1568627451%, 90.1568627451%, 90.1568627451%);
+.select {
+  --vs-fg: #495057;
+  --vs-muted: #565e66;
+  --vs-bg: #f2f2f2;
+  --vs-bg-hover: #ededed;
+  --vs-list-bg: #e6e6e6;
+  --vs-separator: #dadada;
+  --vs-border: #6c757d;
+  --vs-active-fg: #f2f2f2;
+  --vs-active-bg: #495057;
+  --vs-focus: #2f5bd3;
+  --vs-invalid: #dc3545;
+  --vs-radius: .25rem;
+  --vs-width: 220px;
+  --vs-height: 40px;
+  --vs-font-size: 1rem;
+  --vs-z-index: 999;
 }
 
 .select-hidden {
@@ -50,10 +45,27 @@ p a:hover {
   cursor: pointer;
   display: inline-block;
   position: relative;
-  font-size: 16px;
-  color: #495057;
-  width: 220px;
-  height: 40px;
+  font-size: var(--vs-font-size);
+  color: var(--vs-fg);
+  width: var(--vs-width);
+  height: var(--vs-height);
+}
+.select::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: -0.35rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.select.active::after {
+  margin-top: -0.1rem;
+  transform: rotate(-135deg);
 }
 .select.active .select-options {
   display: block;
@@ -66,7 +78,7 @@ p a:hover {
   pointer-events: none;
 }
 .select.is-invalid .select-styled {
-  border-color: #dc3545;
+  border-color: var(--vs-invalid);
 }
 
 .select-styled {
@@ -78,35 +90,33 @@ p a:hover {
   box-sizing: border-box;
   width: 100%;
   display: block;
-  padding: 8px 1.75rem 8px 15px;
+  margin: 0;
+  padding: 8px 2.25rem 8px 15px;
   font: inherit;
-  font-size: 1rem;
   font-weight: 400;
   line-height: 1.5;
-  color: #495057;
-  background: #f2f2f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath fill='%23323232' d='M2 0L0 2h4zm0 5L0 3h4z'/%3E%3C/svg%3E") no-repeat right 0.75rem center/8px 10px;
-  border: 1px solid #ced4da;
-  border-radius: 0.25rem;
+  color: var(--vs-fg);
+  background-color: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background-color 0.2s ease-in, box-shadow 0.15s ease-in;
+  transition: background-color 0.2s ease-in;
 }
-.select-styled:hover {
-  background: rgb(93.0039215686%, 93.0039215686%, 93.0039215686%) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'%3E%3Cpath fill='currentColor' d='M2 0L0 2h4zm0 5L0 3h4z'/%3E%3C/svg%3E") no-repeat right 0.75rem center/8px 10px;
+.select-styled:hover, .select.active > .select-styled {
+  background-color: var(--vs-bg-hover);
 }
 .select-styled:focus {
   outline: none;
 }
 .select-styled:focus-visible {
-  border-color: #80bdff;
-  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+  outline: 2px solid var(--vs-focus);
+  outline-offset: 2px;
 }
 .select-styled.is-placeholder, .select-styled::placeholder {
-  color: #6c757d;
-}
-.active > .select-styled {
-  background-color: rgb(90.1568627451%, 90.1568627451%, 90.1568627451%);
+  color: var(--vs-muted);
+  opacity: 1;
 }
 
 .select-options {
@@ -115,14 +125,17 @@ p a:hover {
   top: 100%;
   right: 0;
   left: 0;
-  z-index: 999;
+  z-index: var(--vs-z-index);
+  box-sizing: border-box;
   max-height: 16rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin: 0;
+  margin: 2px 0 0;
   padding: 0;
   list-style: none;
-  background-color: rgb(90.1568627451%, 90.1568627451%, 90.1568627451%);
+  background-color: var(--vs-list-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
 }
 .select-options.active {
   display: block !important;
@@ -138,28 +151,33 @@ p a:hover {
 .select-options [role=option] {
   margin: 0;
   padding: 12px 15px;
-  border-top: 1px solid rgb(85.4117647059%, 85.4117647059%, 85.4117647059%);
+  border-top: 1px solid var(--vs-separator);
   transition: background-color 0.15s ease-in, color 0.15s ease-in;
 }
 .select-options [role=option][aria-selected=true] {
   font-weight: 600;
 }
 .select-options [role=option].is-active {
-  color: #f2f2f2;
-  background: #495057;
+  color: var(--vs-active-fg);
+  background: var(--vs-active-bg);
 }
 .select-options [role=option][aria-disabled=true] {
   cursor: not-allowed;
-  opacity: 0.5;
-  color: inherit;
+  color: var(--vs-muted);
   background: none;
+  text-decoration: line-through;
+}
+.select-options > [role=option]:first-child,
+.select-options > .select-group:first-child > .select-group-label {
+  border-top: 0;
 }
 .select-options .select-group-label {
   padding: 8px 15px 4px;
   font-size: 0.75rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #6c757d;
+  color: var(--vs-muted);
   cursor: default;
 }
 .select-options .select-group [role=option] {
@@ -167,7 +185,7 @@ p a:hover {
 }
 .select-options .select-empty {
   padding: 12px 15px;
-  color: #6c757d;
+  color: var(--vs-muted);
   cursor: default;
 }
 
@@ -177,5 +195,29 @@ p a:hover {
     transition: none;
   }
 }
-
-/*# sourceMappingURL=select.css.map */
+@media (forced-colors: active) {
+  .select-styled {
+    border-color: ButtonText;
+  }
+  .select-styled:focus-visible {
+    outline-color: Highlight;
+  }
+  .select.is-invalid .select-styled {
+    border-style: dashed;
+  }
+  .select-options {
+    border-color: CanvasText;
+  }
+  .select-options [role=option].is-active {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+  .select-options [role=option][aria-disabled=true] {
+    color: GrayText;
+  }
+  .select.is-disabled .select-styled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+}

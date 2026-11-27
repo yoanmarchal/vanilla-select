@@ -9,7 +9,7 @@ export default [
 		input: 'src/main.js',
 		output: {
 			name: 'Select',
-			file: pkg.browser,
+			file: pkg.unpkg,
 			format: 'umd',
 			exports: 'default',
 		},
@@ -30,7 +30,7 @@ export default [
 		input: 'src/main.js',
 		//external: ['ms'], since we got not external deps
 		output: [
-			{ file: pkg.main, format: 'cjs' },
+			{ file: pkg.main, format: 'cjs', exports: 'default' },
 			{ file: pkg.module, format: 'es' }
 		]
 	}

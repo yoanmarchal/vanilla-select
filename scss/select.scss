@@ -1,134 +1,34 @@
-$color:blue;
-
-/// Slightly lighten a color
-/// @access public
-/// @param {Color} $color - color to tint
-/// @param {Number} $percentage - percentage of `$color` in returned color
-/// @return {Color}
-
-@function tint($color, $percentage) {
-  @return mix(white, $color, $percentage);
-}
-
-/// Slightly darken a color
-/// @access public
-/// @param {Color} $color - color to shade
-/// @param {Number} $percentage - percentage of `$color` in returned color
-/// @return {Color}
-
-@function shade($color, $percentage) {
-  @return mix(black, $color, $percentage);
-}
-
+// Vanilla Select — library styles.
 //
-// Function to create an optimized svg url
-// Version: 1.0.6
-@function svg-url($svg) {
+// Only `.select*` selectors live here: this file is shipped to consumers as
+// dist/select.min.css, so it must never style anything outside the component.
+//
+// Theme it by overriding the custom properties on `.select` (or any ancestor).
+// Default colors meet WCAG 2.2 AA on a white page:
+//   text 7.30:1, secondary text >= 5.28:1, control/list border 4.69:1,
+//   focus ring 5.90:1.
 
-  //
-  // Add missing namespace
-  //
-  @if not str-index($svg, xmlns) {
-    $svg: str-replace($svg, '<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
-
-  //
-  // Chunk up string in order to avoid
-  // "stack level too deep" error
-  //
-  $encoded:'';
-  $slice: 2000;
-  $index: 0;
-  $loops: ceil(str-length($svg)/$slice);
-
-  @for $i from 1 through $loops {
-    $chunk: str-slice($svg, $index, $index + $slice - 1);
-    //
-    // Encode
-    //
-    $chunk: str-replace($chunk, '"', '\'');
-    $chunk: str-replace($chunk, '%', '%25');
-    $chunk: str-replace($chunk, '#', '%23');
-    $chunk: str-replace($chunk, '{', '%7B');
-    $chunk: str-replace($chunk, '}', '%7D');
-    $chunk: str-replace($chunk, '<', '%3C');
-    $chunk: str-replace($chunk, '>', '%3E');
-    //
-    // The maybe list
-    //
-    // Keep size and compile time down
-    // ... only add on documented fail
-    //
-    // $chunk: str-replace($chunk, '&', '%26');
-    // $chunk: str-replace($chunk, '|', '%7C');
-    // $chunk: str-replace($chunk, '[', '%5B');
-    // $chunk: str-replace($chunk, ']', '%5D');
-    // $chunk: str-replace($chunk, '^', '%5E');
-    // $chunk: str-replace($chunk, '`', '%60');
-    // $chunk: str-replace($chunk, ';', '%3B');
-    // $chunk: str-replace($chunk, '?', '%3F');
-    // $chunk: str-replace($chunk, ':', '%3A');
-    // $chunk: str-replace($chunk, '@', '%40');
-    // $chunk: str-replace($chunk, '=', '%3D');
-    $encoded: #{$encoded}#{$chunk};
-    $index: $index + $slice;
-  }
-
-  @return url("data:image/svg+xml,#{$encoded}");
+.select {
+  --vs-fg: #495057;
+  --vs-muted: #565e66;
+  --vs-bg: #f2f2f2;
+  --vs-bg-hover: #ededed;
+  --vs-list-bg: #e6e6e6;
+  --vs-separator: #dadada;
+  --vs-border: #6c757d;
+  --vs-active-fg: #f2f2f2;
+  --vs-active-bg: #495057;
+  --vs-focus: #2f5bd3;
+  --vs-invalid: #dc3545;
+  --vs-radius: .25rem;
+  --vs-width: 220px;
+  --vs-height: 40px;
+  --vs-font-size: 1rem;
+  --vs-z-index: 999;
 }
 
-// Background svg mixin
-@mixin background-svg($svg) {
-  background-image: svg-url($svg);
-}
-
-// Helper function to replace characters in a string
-@function str-replace($string, $search, $replace: '') {
-  $index: str-index($string, $search);
-  @return if($index, str-slice($string, 1, $index - 1) + $replace + str-replace(str-slice($string, $index + str-length($search)), $search, $replace), $string);
-}
-
-.test {
-  background-color: $color;
-  width: 500px;
-  height: 500px;
-  display: block;
-}
-
-
-$select-color: #495057;
-$select-background: #f2f2f2;
-$select-width: 220px;
-$select-height: 40px;
-
-@function color-svg($svg, $color) {
-  @return str-replace($svg, 'currentColor', $color);
-}
-
-
-$bs-img:"<svg xmlns='http://www.w3.org/2000/svg' width='4' height='5' viewBox='0 0 4 5'><path fill='currentColor' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>";
-$bs-img-hover: color-svg($bs-img, '#323232');
-p {
-  margin-top: 200px;
-
-  a {
-    text-transform: uppercase;
-    text-decoration: none;
-    display: inline-block;
-    color: #fff;
-    padding: 5px 10px;
-    margin: 0 5px;
-    background-color: shade($select-background, 2);
-    transition: all 0.2s ease-in;
-
-    &:hover {
-      background-color: shade($select-background, 5);
-    }
-  }
-}
-
-// Visually hidden but still in the DOM: keeps form submission,
-// `required` validation and screen-reader-free focus management working.
+// Visually hidden but still in the DOM: keeps form submission and native
+// `required` validation working.
 .select-hidden {
   position: absolute !important;
   width: 1px !important;
@@ -157,12 +57,33 @@ p {
   cursor: pointer;
   display: inline-block;
   position: relative;
-  font-size: 16px;
-  color: $select-color;
-  width: $select-width;
-  height: $select-height;
+  font-size: var(--vs-font-size);
+  color: var(--vs-fg);
+  width: var(--vs-width);
+  height: var(--vs-height);
+
+  // Chevron drawn with borders in currentColor: unlike a background-image it
+  // stays visible in forced-colors (Windows High Contrast) mode.
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: .9rem;
+    width: .45rem;
+    height: .45rem;
+    margin-top: -.35rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
 
   &.active {
+    &::after {
+      margin-top: -.1rem;
+      transform: rotate(-135deg);
+    }
+
     .select-options {
       display: block;
     }
@@ -178,7 +99,7 @@ p {
   }
 
   &.is-invalid .select-styled {
-    border-color: #dc3545;
+    border-color: var(--vs-invalid);
   }
 }
 
@@ -191,22 +112,23 @@ p {
   box-sizing: border-box;
   width: 100%;
   display: block;
-  padding: 8px 1.75rem 8px 15px;
+  margin: 0;
+  padding: 8px 2.25rem 8px 15px;
   font: inherit;
-  font-size: 1rem;
   font-weight: 400;
   line-height: 1.5;
-  color: $select-color;
-  background: $select-background svg-url($bs-img-hover) no-repeat right .75rem center/8px 10px;
-  border: 1px solid #ced4da;
-  border-radius: .25rem;
+  color: var(--vs-fg);
+  background-color: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background-color 0.2s ease-in, box-shadow 0.15s ease-in;
+  transition: background-color .2s ease-in;
 
-  &:hover {
-    background: shade($select-background, 2) svg-url($bs-img) no-repeat right .75rem center/8px 10px;
+  &:hover,
+  .select.active > & {
+    background-color: var(--vs-bg-hover);
   }
 
   &:focus {
@@ -214,17 +136,14 @@ p {
   }
 
   &:focus-visible {
-    border-color: #80bdff;
-    box-shadow: 0 0 0 .2rem rgba(0, 123, 255, .25);
+    outline: 2px solid var(--vs-focus);
+    outline-offset: 2px;
   }
 
   &.is-placeholder,
   &::placeholder {
-    color: #6c757d;
-  }
-
-  .active > & {
-    background-color: shade($select-background, 5);
+    color: var(--vs-muted);
+    opacity: 1;
   }
 }
 
@@ -234,14 +153,17 @@ p {
   top: 100%;
   right: 0;
   left: 0;
-  z-index: 999;
+  z-index: var(--vs-z-index);
+  box-sizing: border-box;
   max-height: 16rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin: 0;
+  margin: 2px 0 0;
   padding: 0;
   list-style: none;
-  background-color: shade($select-background, 5);
+  background-color: var(--vs-list-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
 
   &.active {
     display: block !important;
@@ -260,32 +182,38 @@ p {
   [role="option"] {
     margin: 0;
     padding: 12px 15px;
-    border-top: 1px solid shade($select-background, 10);
-    transition: background-color 0.15s ease-in, color 0.15s ease-in;
+    border-top: 1px solid var(--vs-separator);
+    transition: background-color .15s ease-in, color .15s ease-in;
 
     &[aria-selected="true"] {
       font-weight: 600;
     }
 
     &.is-active {
-      color: $select-background;
-      background: $select-color;
+      color: var(--vs-active-fg);
+      background: var(--vs-active-bg);
     }
 
     &[aria-disabled="true"] {
       cursor: not-allowed;
-      opacity: .5;
-      color: inherit;
+      color: var(--vs-muted);
       background: none;
+      text-decoration: line-through;
     }
+  }
+
+  > [role="option"]:first-child,
+  > .select-group:first-child > .select-group-label {
+    border-top: 0;
   }
 
   .select-group-label {
     padding: 8px 15px 4px;
     font-size: .75rem;
     font-weight: 700;
+    letter-spacing: .04em;
     text-transform: uppercase;
-    color: #6c757d;
+    color: var(--vs-muted);
     cursor: default;
   }
 
@@ -295,7 +223,7 @@ p {
 
   .select-empty {
     padding: 12px 15px;
-    color: #6c757d;
+    color: var(--vs-muted);
     cursor: default;
   }
 }
@@ -304,5 +232,40 @@ p {
   .select-styled,
   .select-options [role="option"] {
     transition: none;
+  }
+}
+
+// Forced colors (Windows High Contrast): the browser replaces author colors and
+// drops backgrounds, so state must be carried by system colors explicitly.
+@media (forced-colors: active) {
+  .select-styled {
+    border-color: ButtonText;
+  }
+
+  .select-styled:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .select.is-invalid .select-styled {
+    border-style: dashed;
+  }
+
+  .select-options {
+    border-color: CanvasText;
+
+    [role="option"].is-active {
+      forced-color-adjust: none;
+      color: HighlightText;
+      background: Highlight;
+    }
+
+    [role="option"][aria-disabled="true"] {
+      color: GrayText;
+    }
+  }
+
+  .select.is-disabled .select-styled {
+    color: GrayText;
+    border-color: GrayText;
   }
 }

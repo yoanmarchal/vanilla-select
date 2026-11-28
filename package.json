@@ -65,7 +65,8 @@
     "test:e2e": "playwright test",
     "ci:local": "act pull_request",
     "typecheck": "tsc -p .",
-    "docs": "npm run dev"
+    "docs": "npm run dev",
+    "deploy:docs": "node scripts/deploy-docs.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

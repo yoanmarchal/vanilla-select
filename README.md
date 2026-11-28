@@ -49,6 +49,11 @@ visible control (and kept in sync), so help text and error messages reach screen
 | `clearLabel`      | `'Clear selection'`                    | Accessible name of the clear button                                                                         |
 | `requiredMessage` | `'Please select an item in the list.'` | Validation message for legacy non-empty placeholders                                                        |
 | `searchDebounce`  | `0`                                    | Delay (ms) before filtering while typing, for very large lists. Enter/arrows apply the pending filter first |
+| `loadOptions`     | `null`                                 | `(query, { signal }) => Promise<{ value, label, data? }[]>`: remote search (see below)                      |
+| `minQueryLength`  | `1`                                    | Remote search: characters required before `loadOptions` is called                                           |
+| `loadingText`     | `'Loading…'`                           | Remote search: shown and announced while waiting                                                            |
+| `errorText`       | `'Could not load results'`             | Remote search: shown and announced when `loadOptions` fails                                                 |
+| `minQueryText`    | `n => 'Type at least n characters'`    | Remote search: shown while the query is too short                                                           |
 
 Translate the texts by passing your own, e.g. in French:
 
@@ -60,6 +65,36 @@ new Select('#ville', {
   clearLabel: 'Effacer la sélection',
 })
 ```
+
+### Remote search
+
+Pass `loadOptions` to query a server instead of filtering the options already in the page.
+It receives the typed text and an `AbortSignal`, and returns the options to show:
+
+```js
+new Select('#city', {
+  minQueryLength: 3,
+  searchDebounce: 300, // one request when typing pauses
+  loadOptions: async (query, { signal }) => {
+    const res = await fetch(`/api/cities?q=${encodeURIComponent(query)}`, { signal })
+    if (!res.ok) throw new Error(res.statusText) // shows errorText
+    const cities = await res.json()
+    return cities.map((c) => ({ value: c.id, label: c.name, data: { zip: c.zip } }))
+  },
+})
+```
+
+- A newer query aborts the previous request (pass `signal` to `fetch`); late responses are ignored.
+- Results are shown as returned (no local filtering), and the typed text is never overwritten.
+- While loading, the list has `aria-busy="true"` and `loadingText` is announced; Enter waits
+  for the results instead of picking from the previous ones.
+- The selected option stays in the native `<select>` when new results arrive, so the form
+  still submits it.
+- `data` values become `data-*` attributes of the `<option>` and are passed in
+  `vs:change` as `event.detail.data`.
+
+[examples/adresse.html](examples/adresse.html) searches French addresses with the
+Géoplateforme geocoding service (Base Adresse Nationale), with French texts.
 
 ### Rendering modes
 

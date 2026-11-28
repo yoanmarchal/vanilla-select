@@ -261,6 +261,9 @@
 .select-options .select-group [role=option] {
   padding-inline-start: 1.5625rem;
 }
+.select-options[aria-busy=true] .select-empty {
+  font-style: italic;
+}
 .select-options .select-empty {
   padding-block: 0.75rem;
   padding-inline: 0.9375rem;

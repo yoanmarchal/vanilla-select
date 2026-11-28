@@ -24,11 +24,14 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # oxlint + oxfmt
       - run: pnpm lint
-      - run: pnpm test:types
-      # pretest builds JS + CSS; the suite also checks the published entry points
-      # and that the shipped CSS only styles .select* elements
+      - run: pnpm typecheck
+      # pretest builds JS + CSS (tsdown); the suite also checks the published entry
+      # points and that the shipped CSS only styles .select* elements
       - run: pnpm test
+      # type-check consumer code against the generated declarations in dist/
+      - run: pnpm test:types
 
   e2e:
     runs-on: ubuntu-latest
@@ -42,6 +45,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      # demo loads the minified UMD: covers the Oxc minifier too
       # axe (WCAG 2.2 AA), real keyboard/focus, forced colors, popover, native mode, perf
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

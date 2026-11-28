@@ -27,6 +27,6 @@ test('stylesheet is exposed and only styles the component', () => {
     selectors.push(...prelude.split(',').map((s) => s.trim()))
   }
   assert.ok(selectors.length > 0)
-  const leaking = selectors.filter((s) => !/^\.select/.test(s) && !/^(from|to|\d+%)$/.test(s))
+  const leaking = selectors.filter((s) => !s.startsWith('.select') && !/^(from|to|\d+%)$/.test(s))
   assert.deepEqual(leaking, [])
 })

@@ -17,7 +17,7 @@ for (const key of [
   globalThis[key] = window[key]
 }
 
-const { default: Select } = await import('../src/main.js')
+const { default: Select } = await import('../src/select.ts')
 
 const html = `
   <form id="f">

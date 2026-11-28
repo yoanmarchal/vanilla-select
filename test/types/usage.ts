@@ -16,4 +16,4 @@ s.originalSelect.addEventListener('vs:change', (e) => {
 })
 
 // @ts-expect-error native only accepts false | 'auto'
-new Select('#x', { native: true })
+export const invalid = new Select('#x', { native: true })

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+No change to the public API or behaviour.
+
+- Source rewritten in TypeScript (`src/select.ts`, strict). Declarations are now generated from
+  the source instead of being written by hand, so they cannot drift from the code.
+- Build with tsdown (Rolldown + Oxc) instead of Rollup + terser. Published file names are
+  unchanged. Type declarations moved from `types/` to `dist/` (resolved through `exports`).
+- Lint with oxlint and format with oxfmt instead of ESLint and Prettier.
+- The demo and the browser tests use the minified UMD build.
+
 ## 2.0.0
 
 Rewrite of the widget as an accessible WAI-ARIA combobox that keeps the native `<select>` as the

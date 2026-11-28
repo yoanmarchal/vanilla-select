@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "printWidth": 110,
+  "trailingComma": "es5",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "dist",
+    "css",
+    "public",
+    "pnpm-lock.yaml",
+    "test-results",
+    "playwright-report",
+    ".vscode",
+    ".pnpm-store"
+  ]
+}

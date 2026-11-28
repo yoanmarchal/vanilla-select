@@ -157,25 +157,26 @@ focus ring, forced colors and scrollbar tests. Screen reader checks are manual: 
 
 ## Development
 
-`pnpm build` builds the library to `dist`:
+The source is TypeScript (`src/select.ts`), built with [tsdown](https://tsdown.dev/)
+(Rolldown + Oxc). `pnpm build` writes to `dist`:
 
 - `dist/select.esm.js`: ES module (`import`)
 - `dist/select.cjs`: CommonJS (`require`)
 - `dist/select.umd.js` / `dist/select.umd.min.js`: UMD for `<script>` tags (`window.Select`)
+- `dist/select.d.ts` / `dist/select.d.cts`: declarations generated from the source
+  (Oxc isolated declarations; the `.d.cts` is rewritten to `export =` by `scripts/cjs-dts.js`)
 - source maps for every JS file
 - `dist/select.min.css`: stylesheet (`@yoanmarchal/vanilla-select/style.css`)
 
-Types live in `types/` (`select.d.ts` for `import`, `select.d.cts` for `require`).
-
-| Command           | What it does                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `pnpm dev`        | Serve the demo (`index.html`) and recompile the Sass on change                                      |
-| `pnpm watch:js`   | Rebuild the JS on change                                                                            |
-| `pnpm test`       | Build, then unit tests (jsdom) and package entry point checks (Node >= 22)                          |
-| `pnpm test:e2e`   | Browser tests with Playwright: axe, keyboard, forced colors, popover, perf                          |
-| `pnpm test:types` | Type-check `test/types` against the published declarations                                          |
-| `pnpm lint`       | ESLint + Prettier check (`pnpm format` to fix)                                                      |
-| `pnpm ci:local`   | Run the GitHub Actions workflow locally with [act](https://github.com/nektos/act) (Docker required) |
+| Command           | What it does                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`        | Serve the demo (`index.html`), recompile the Sass and rebuild the JS on change                                                               |
+| `pnpm test`       | Build, then unit tests (jsdom, run on the `.ts` source) and package entry point checks (Node >= 22.18)                                       |
+| `pnpm test:e2e`   | Browser tests with Playwright on the minified build: axe, keyboard, forced colors, popover, perf                                             |
+| `pnpm typecheck`  | `tsc` on the source (strict, `isolatedDeclarations`, `erasableSyntaxOnly`)                                                                   |
+| `pnpm test:types` | Type-check `test/types` against the generated declarations                                                                                   |
+| `pnpm lint`       | [oxlint](https://oxc.rs/docs/guide/usage/linter.html) + [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) check (`pnpm format` to fix) |
+| `pnpm ci:local`   | Run the GitHub Actions workflow locally with [act](https://github.com/nektos/act) (Docker required)                                          |
 
 Browser tests need Playwright browsers (`pnpm exec playwright install`), or run the Chromium
 project on an installed browser: `PW_CHANNEL=chrome pnpm test:e2e --project=chromium`.

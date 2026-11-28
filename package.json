@@ -27,11 +27,11 @@
   "exports": {
     ".": {
       "import": {
-        "types": "./types/select.d.ts",
+        "types": "./dist/select.d.ts",
         "default": "./dist/select.esm.js"
       },
       "require": {
-        "types": "./types/select.d.cts",
+        "types": "./dist/select.d.cts",
         "default": "./dist/select.cjs"
       },
       "default": "./dist/select.esm.js"
@@ -43,8 +43,7 @@
     "*.css"
   ],
   "files": [
-    "dist",
-    "types"
+    "dist"
   ],
   "packageManager": "pnpm@11.17.0",
   "scripts": {
@@ -53,40 +52,38 @@
     "build:sass:production": "sass --no-source-map --load-path scss scss/select.scss css/select.css",
     "build:css": "postcss --use autoprefixer -b \"last 2 versions\" < css/select.css | postcss --use cssnano > dist/select.min.css --no-map",
     "production": "npm run build:sass:production && npm run build:css",
-    "serve": "browser-sync start --server --files 'css/*.css, src/*.js'",
+    "serve": "browser-sync start --server --files 'css/*.css, dist/*.js'",
     "dev": "npm-run-all --parallel serve watch:*",
-    "build": "rollup -c && npm run production",
-    "watch:js": "rollup -c -w",
+    "build": "tsdown && node scripts/cjs-dts.js && npm run production",
+    "watch:js": "tsdown --watch",
     "test": "node --test \"test/**/*.test.js\"",
     "pretest": "npm run build",
     "prepublishOnly": "npm test",
     "test:types": "tsc -p test/types",
-    "lint": "eslint . && prettier --check .",
-    "format": "prettier --write .",
+    "lint": "oxlint --deny-warnings && oxfmt --check",
+    "format": "oxfmt",
     "test:e2e": "playwright test",
-    "ci:local": "act pull_request"
+    "ci:local": "act pull_request",
+    "typecheck": "tsc -p ."
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
-    "@rollup/plugin-terser": "^1.0.2",
     "autoprefixer": "10.4.19",
     "browser-sync": "3.0.2",
     "cssnano": "7.0.1",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
     "jsdom": "^31.0.1",
     "npm-run-all2": "^6.0.0",
     "onchange": "7.1.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
     "postcss": "8.4.38",
     "postcss-cli": "11.0.0",
-    "prettier": "^3.10.1",
-    "rollup": "4.17.0",
     "sass": "^1.75.0",
+    "tsdown": "^0.23.7",
     "typescript": "^7.0.2"
   },
-  "types": "types/select.d.ts",
+  "types": "dist/select.d.ts",
   "author": "Yoan Marchal",
   "publishConfig": {
     "access": "public"

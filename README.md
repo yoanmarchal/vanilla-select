@@ -1,6 +1,8 @@
 # Vanilla select
 
-Accessible, dependency-free enhancement of the native `<select>`: WAI-ARIA combobox, full keyboard support, optional search, native form behaviour preserved.
+Accessible, dependency-free enhancement of the native `<select>`: WAI-ARIA combobox, full keyboard support, optional search, native form behaviour preserved. TypeScript types included.
+
+> Upgrading from 1.x? See [CHANGELOG.md](CHANGELOG.md) for the breaking changes.
 
 ## Usage
 
@@ -8,8 +10,8 @@ Accessible, dependency-free enhancement of the native `<select>`: WAI-ARIA combo
 import Select from 'vanilla-select'
 import 'vanilla-select/style.css'
 
-const select = new Select(document.querySelector('#month'))   // or new Select('#month')
-new Select('#city', { search: true })                          // or <select data-search>
+const select = new Select(document.querySelector('#month')) // or new Select('#month')
+new Select('#city', { search: true }) // or <select data-search>
 ```
 
 Without a bundler, load `dist/select.umd.min.js` (exposes `window.Select`) and
@@ -29,13 +31,42 @@ visible control (and kept in sync), so help text and error messages reach screen
 
 ### Options
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `search` | `false` | Editable combobox with list filtering (also `data-search`) |
-| `noResultsText` | `'No results'` | Shown when a search matches nothing |
-| `requiredMessage` | `'Please select an item in the list.'` | Validation message for legacy non-empty placeholders |
-| `clearable` | `false` | Adds a button that resets to the placeholder (also `data-clearable`) |
-| `clearLabel` | `'Clear selection'` | Accessible name of that button |
+| Option            | Default                                | Description                                                                     |
+| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------- |
+| `search`          | `false`                                | Editable combobox with list filtering (also `data-search`)                      |
+| `clearable`       | `false`                                | Adds a button that resets to the placeholder (also `data-clearable`)            |
+| `native`          | `false`                                | `'auto'`: real `<select>` styled with `appearance: base-select` where supported |
+| `nativeOnTouch`   | `false`                                | Keep the operating system picker on touch devices (`pointer: coarse`)           |
+| `noResultsText`   | `'No results'`                         | Shown when a search matches nothing                                             |
+| `resultsText`     | English plural                         | `(count) => string`, announced to screen readers while filtering (debounced)    |
+| `clearLabel`      | `'Clear selection'`                    | Accessible name of the clear button                                             |
+| `requiredMessage` | `'Please select an item in the list.'` | Validation message for legacy non-empty placeholders                            |
+
+Translate the texts by passing your own, e.g. in French:
+
+```js
+new Select('#ville', {
+  search: true,
+  noResultsText: 'Aucun résultat',
+  resultsText: (n) => `${n} résultat${n > 1 ? 's' : ''}`,
+  clearLabel: 'Effacer la sélection',
+})
+```
+
+### Rendering modes
+
+`instance.mode` tells which one is used:
+
+- **`custom`** (default): the ARIA combobox built by this library. Always used with `search`.
+- **`base-select`** (`native: 'auto'`): in browsers that support the customizable select
+  (`appearance: base-select`: Chrome/Edge 135+, Safari 27+), a real `<select>` styled with the
+  same tokens. The browser handles keyboard, focus and accessibility. Other browsers fall back
+  to `custom`. It replaces the mobile OS picker with an in-page list.
+- **`os`** (`nativeOnTouch: true`): on touch devices, a styled closed control that opens the
+  operating system picker (wheel or sheet), usually more comfortable on phones.
+
+The API, `clearable`, theming and events work the same in every mode, except `close()` and
+`vs:open`/`vs:close`, which only apply to `custom` (browsers do not expose the native picker state).
 
 ### Theming
 
@@ -45,8 +76,8 @@ All colors and sizes are CSS custom properties on `.select`; override them anywh
 .select {
   --vs-fg: #1c2230;
   --vs-bg: #fff;
-  --vs-border: #6b7280;   /* keep >= 3:1 against the page */
-  --vs-focus: #2f5bd3;    /* keep >= 3:1 against the page */
+  --vs-border: #6b7280; /* keep >= 3:1 against the page */
+  --vs-focus: #2f5bd3; /* keep >= 3:1 against the page */
   --vs-active-bg: #1c2230;
   --vs-active-fg: #fff;
   --vs-radius: 6px;
@@ -79,41 +110,67 @@ are progressive enhancements with fallbacks.
 
 ### Events
 
-The native select dispatches `input` and `change` (bubbling) when the user picks or clears an
-option. `event.detail` is the selected label (`''` when cleared), `select.value` the selected value.
+All events are dispatched on the native `<select>` and bubble.
+
+| Event       | When                                                 | `event.detail`                                          |
+| ----------- | ---------------------------------------------------- | ------------------------------------------------------- |
+| `input`     | the user (or `setValue` / `clear`) changes the value | none                                                    |
+| `change`    | same                                                 | `{ value, label, option }` in custom mode               |
+| `vs:change` | same, in every mode                                  | `{ value, label, option }`, `option: null` when cleared |
+| `vs:open`   | the list opens (custom mode)                         | `null`                                                  |
+| `vs:close`  | the list closes (custom mode)                        | `null`                                                  |
+
+```js
+select.addEventListener('vs:change', (e) => console.log(e.detail.value, e.detail.label))
+```
 
 ### API
 
-| Member | Description |
-| --- | --- |
-| `value` (get/set) | Current value |
-| `setValue(value, { silent })` | Select by value (`''` selects the placeholder); `silent` skips events |
-| `clear({ silent })` | Reset to the placeholder |
-| `open()` / `close()` / `toggle()` | Control the list |
-| `focus()` | Focus the visible control |
-| `refresh()` | Rebuild from the native options |
-| `destroy()` | Remove the custom UI, restore the native select (runs automatically on the next interaction if the widget was removed from the DOM) |
-| `Select.getInstance(el)` | Get the instance attached to a select |
+| Member                            | Description                                                                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `value` (get/set)                 | Current value                                                                                                                       |
+| `setValue(value, { silent })`     | Select by value (`''` selects the placeholder); `silent` skips events                                                               |
+| `clear({ silent })`               | Reset to the placeholder                                                                                                            |
+| `open()` / `close()` / `toggle()` | Control the list                                                                                                                    |
+| `focus()`                         | Focus the visible control                                                                                                           |
+| `refresh()`                       | Re-read the native options (usually automatic)                                                                                      |
+| `destroy()`                       | Remove the custom UI, restore the native select (runs automatically on the next interaction if the widget was removed from the DOM) |
+| `Select.getInstance(el)`          | Get the instance attached to a select                                                                                               |
+| `mode`                            | `'custom'`, `'base-select'` or `'os'`                                                                                               |
 
 ### Accessibility
 
 Implements the WAI-ARIA combobox pattern (select-only, or editable with list autocomplete in
 search mode): arrows, Home/End, PageUp/PageDown, Enter/Space, Escape, Tab, Alt+Arrows and
-typeahead; `aria-activedescendant`, label association, live result count when searching.
+typeahead; `aria-activedescendant`, label association, debounced live result count when searching.
+
+Checked automatically with axe (WCAG 2.2 AA) in Chromium, Firefox and WebKit, plus keyboard,
+focus ring, forced colors and scrollbar tests. Screen reader checks are manual: see
+[docs/screen-reader-testing.md](docs/screen-reader-testing.md).
 
 ## Development
 
 `pnpm build` builds the library to `dist`:
 
-* `dist/select.esm.js`: ES module (`import`)
-* `dist/select.cjs`: CommonJS (`require`)
-* `dist/select.umd.js` / `dist/select.umd.min.js`: UMD for `<script>` tags (`window.Select`)
-* source maps for every JS file
-* `dist/select.min.css`: stylesheet (`vanilla-select/style.css`)
+- `dist/select.esm.js`: ES module (`import`)
+- `dist/select.cjs`: CommonJS (`require`)
+- `dist/select.umd.js` / `dist/select.umd.min.js`: UMD for `<script>` tags (`window.Select`)
+- source maps for every JS file
+- `dist/select.min.css`: stylesheet (`vanilla-select/style.css`)
 
-`pnpm dev` serves the demo (`index.html`) and recompiles the Sass on change; run `pnpm watch:js` alongside to rebuild the JS.
+Types live in `types/` (`select.d.ts` for `import`, `select.d.cts` for `require`).
 
-`pnpm test` builds the library, then runs the tests (Node >= 22).
+| Command           | What it does                                                               |
+| ----------------- | -------------------------------------------------------------------------- |
+| `pnpm dev`        | Serve the demo (`index.html`) and recompile the Sass on change             |
+| `pnpm watch:js`   | Rebuild the JS on change                                                   |
+| `pnpm test`       | Build, then unit tests (jsdom) and package entry point checks (Node >= 22) |
+| `pnpm test:e2e`   | Browser tests with Playwright: axe, keyboard, forced colors, popover, perf |
+| `pnpm test:types` | Type-check `test/types` against the published declarations                 |
+| `pnpm lint`       | ESLint + Prettier check (`pnpm format` to fix)                             |
+
+Browser tests need Playwright browsers (`pnpm exec playwright install`), or run the Chromium
+project on an installed browser: `PW_CHANNEL=chrome pnpm test:e2e --project=chromium`.
 
 ## License
 

@@ -4,7 +4,16 @@ import { JSDOM } from 'jsdom'
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })
 const { window } = dom
-for (const key of ['document', 'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'HTMLElement', 'Option', 'AbortController']) {
+for (const key of [
+  'document',
+  'Event',
+  'CustomEvent',
+  'KeyboardEvent',
+  'MutationObserver',
+  'HTMLElement',
+  'Option',
+  'AbortController',
+]) {
   globalThis[key] = window[key]
 }
 
@@ -27,7 +36,9 @@ const html = `
 let select, instance, combobox, listbox
 
 const key = (k, opts = {}) =>
-  combobox.dispatchEvent(new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts }))
+  combobox.dispatchEvent(
+    new window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts })
+  )
 
 beforeEach(() => {
   document.body.innerHTML = html
@@ -60,7 +71,7 @@ test('rejects non-select elements', () => {
 
 test('keyboard: open, skip disabled option, select with Enter', () => {
   const events = []
-  select.addEventListener('change', (e) => events.push(e.detail))
+  select.addEventListener('change', (e) => events.push(e.detail.label))
 
   key('ArrowDown')
   assert.equal(combobox.getAttribute('aria-expanded'), 'true')
@@ -162,7 +173,10 @@ test('search mode filters and selects', () => {
   combobox.value = 'mar'
   combobox.dispatchEvent(new Event('input', { bubbles: true }))
   const visible = [...listbox.querySelectorAll('[role="option"]')].filter((li) => !li.hidden)
-  assert.deepEqual(visible.map((li) => li.textContent), ['March'])
+  assert.deepEqual(
+    visible.map((li) => li.textContent),
+    ['March']
+  )
 
   key('Enter')
   assert.equal(select.value, 'mar')
@@ -236,7 +250,7 @@ test('clearable: button resets to the placeholder and fires change', () => {
   assert.equal(button.hidden, false)
 
   const events = []
-  select.addEventListener('change', (e) => events.push(e.detail))
+  select.addEventListener('change', (e) => events.push(e.detail.label))
   button.click()
   assert.equal(select.value, '')
   assert.equal(instance.customSelect.el.textContent, '-- pick --')
@@ -278,7 +292,14 @@ test('destroy() removes listeners (no reaction afterwards)', () => {
 
 test('fallback placement flips the list above when there is no room below', () => {
   const wrapper = instance.customSelect.wrapper
-  wrapper.getBoundingClientRect = () => ({ top: 700, bottom: 740, left: 0, right: 200, width: 200, height: 40 })
+  wrapper.getBoundingClientRect = () => ({
+    top: 700,
+    bottom: 740,
+    left: 0,
+    right: 200,
+    width: 200,
+    height: 40,
+  })
   Object.defineProperty(listbox, 'offsetHeight', { configurable: true, get: () => 250 })
   window.innerHeight = 768
   globalThis.window = window
@@ -287,4 +308,152 @@ test('fallback placement flips the list above when there is no room below', () =
   instance.close()
   assert.ok(!wrapper.classList.contains('is-flipped'))
   delete globalThis.window
+})
+
+test('events v2: change/vs:change carry { value, label, option }, vs:open / vs:close fire', () => {
+  const log = []
+  select.addEventListener('change', (e) => log.push(['change', e.detail.value, e.detail.label]))
+  select.addEventListener('vs:change', (e) =>
+    log.push(['vs:change', e.detail.value, e.detail.option.tagName])
+  )
+  select.addEventListener('vs:open', () => log.push(['vs:open']))
+  select.addEventListener('vs:close', () => log.push(['vs:close']))
+
+  key('ArrowDown')
+  key('Enter')
+  assert.deepEqual(log, [
+    ['vs:open'],
+    ['change', 'jan', 'January'],
+    ['vs:change', 'jan', 'OPTION'],
+    ['vs:close'],
+  ])
+})
+
+test('legacy APIs removed in v2', () => {
+  assert.equal(typeof instance.toggleActiveClass, 'undefined')
+  assert.equal(listbox.querySelector('[rel]'), null)
+})
+
+test('search announces a debounced, customisable result count', async () => {
+  instance.destroy()
+  select.setAttribute('data-search', '')
+  instance = new Select(select, { resultsText: (n) => `${n} résultat${n > 1 ? 's' : ''}` })
+  combobox = instance.customSelect.el
+  const status = instance.customSelect.wrapper.querySelector('[role="status"]')
+
+  for (const v of ['m', 'ma', 'mar']) {
+    combobox.value = v
+    combobox.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  assert.equal(status.textContent, '') // not announced on every keystroke
+  await new Promise((r) => setTimeout(r, 450))
+  assert.equal(status.textContent, '1 résultat')
+})
+
+test('default English plural for results', async () => {
+  instance.destroy()
+  select.setAttribute('data-search', '')
+  instance = new Select(select)
+  combobox = instance.customSelect.el
+  combobox.value = 'a'
+  combobox.dispatchEvent(new Event('input', { bubbles: true }))
+  await new Promise((r) => setTimeout(r, 450))
+  assert.match(instance.statusEl.textContent, /^\d+ results$/)
+})
+
+const withGlobals = (globals, fn) => {
+  const saved = {}
+  for (const k of Object.keys(globals)) {
+    saved[k] = globalThis[k]
+    globalThis[k] = globals[k]
+  }
+  try {
+    return fn()
+  } finally {
+    for (const k of Object.keys(globals)) {
+      if (saved[k] === undefined) delete globalThis[k]
+      else globalThis[k] = saved[k]
+    }
+  }
+}
+
+test('native: "auto" uses a styled real <select> where base-select is supported', () => {
+  instance.destroy()
+  instance = withGlobals(
+    { CSS: { supports: (p, v) => p === 'appearance' && v === 'base-select' } },
+    () => new Select(select, { native: 'auto', clearable: true })
+  )
+  const wrapper = instance.customSelect.wrapper
+  assert.equal(instance.mode, 'base-select')
+  assert.ok(wrapper.classList.contains('is-native'))
+  assert.equal(instance.customSelect.el, select) // the real select is the control
+  assert.equal(wrapper.querySelector('[role="combobox"]'), null)
+  assert.equal(select.classList.contains('select-hidden'), false)
+
+  const details = []
+  select.addEventListener('vs:change', (e) => details.push(e.detail.value))
+  instance.setValue('mar')
+  assert.equal(select.value, 'mar')
+  assert.equal(instance.selected, 'March')
+  assert.equal(instance.setValue('feb'), false) // disabled option
+
+  // a user change on the real select is reported with details too
+  select.value = 'jan'
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+  assert.deepEqual(details, ['mar', 'jan'])
+
+  const clearBtn = wrapper.querySelector('.select-clear')
+  assert.equal(clearBtn.hidden, false)
+  clearBtn.click()
+  assert.equal(select.value, '')
+  assert.equal(clearBtn.hidden, true)
+
+  instance.destroy()
+  assert.equal(select.classList.contains('select-native'), false)
+  assert.equal(document.querySelector('.select'), null)
+})
+
+test('native: falls back to the custom combobox without base-select support or with search', () => {
+  instance.destroy()
+  instance = withGlobals({ CSS: { supports: () => false } }, () => new Select(select, { native: 'auto' }))
+  assert.equal(instance.mode, 'custom')
+  instance.destroy()
+  instance = withGlobals(
+    { CSS: { supports: () => true } },
+    () => new Select(select, { native: 'auto', search: true })
+  )
+  assert.equal(instance.mode, 'custom')
+})
+
+test('nativeOnTouch keeps the OS picker on coarse pointers only', () => {
+  instance.destroy()
+  const touchWindow = { matchMedia: (q) => ({ matches: q === '(pointer: coarse)' }) }
+  instance = withGlobals({ window: touchWindow }, () => new Select(select, { nativeOnTouch: true }))
+  assert.equal(instance.mode, 'os')
+  assert.ok(instance.customSelect.wrapper.classList.contains('is-os'))
+
+  instance.destroy()
+  const mouseWindow = { matchMedia: () => ({ matches: false }) }
+  instance = withGlobals({ window: mouseWindow }, () => new Select(select, { nativeOnTouch: true }))
+  assert.equal(instance.mode, 'custom')
+})
+
+test('large lists build and filter quickly', () => {
+  const n = 5000
+  document.body.innerHTML = `<select id="big" data-search><option value="">--</option>${Array.from(
+    { length: n },
+    (_, i) => `<option value="v${i}">Option ${i}</option>`
+  ).join('')}</select>`
+  let t = performance.now()
+  const big = new Select('#big')
+  const build = performance.now() - t
+  const input = big.customSelect.el
+  t = performance.now()
+  input.value = 'Option 42'
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  const filter = performance.now() - t
+  const visible = big.items.filter((it) => !it.li.hidden).length
+  assert.equal(visible, 111) // 42, 420-429, 4200-4299
+  console.log(`  5000 options (jsdom): build ${build.toFixed(0)} ms, filter ${filter.toFixed(0)} ms`)
+  assert.ok(build < 3000 && filter < 1000)
 })

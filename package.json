@@ -1,6 +1,6 @@
 {
   "name": "vanilla-select",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Accessible, dependency-free enhancement of the native <select> (WAI-ARIA combobox, keyboard, search).",
   "keywords": [
     "select",
@@ -26,8 +26,14 @@
   "style": "dist/select.min.css",
   "exports": {
     ".": {
-      "import": "./dist/select.esm.js",
-      "require": "./dist/select.cjs",
+      "import": {
+        "types": "./types/select.d.ts",
+        "default": "./dist/select.esm.js"
+      },
+      "require": {
+        "types": "./types/select.d.cts",
+        "default": "./dist/select.cjs"
+      },
       "default": "./dist/select.esm.js"
     },
     "./style.css": "./dist/select.min.css",
@@ -37,7 +43,8 @@
     "*.css"
   ],
   "files": [
-    "dist"
+    "dist",
+    "types"
   ],
   "packageManager": "pnpm@11.17.0",
   "scripts": {
@@ -52,19 +59,31 @@
     "watch:js": "rollup -c -w",
     "test": "node --test \"test/**/*.test.js\"",
     "pretest": "npm run build",
-    "prepublishOnly": "npm test"
+    "prepublishOnly": "npm test",
+    "test:types": "tsc -p test/types",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
     "@rollup/plugin-terser": "^1.0.2",
     "autoprefixer": "10.4.19",
     "browser-sync": "3.0.2",
     "cssnano": "7.0.1",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
     "jsdom": "^31.0.1",
     "npm-run-all2": "^6.0.0",
     "onchange": "7.1.0",
     "postcss": "8.4.38",
     "postcss-cli": "11.0.0",
+    "prettier": "^3.10.1",
     "rollup": "4.17.0",
-    "sass": "^1.75.0"
-  }
+    "sass": "^1.75.0",
+    "typescript": "^7.0.2"
+  },
+  "types": "types/select.d.ts"
 }

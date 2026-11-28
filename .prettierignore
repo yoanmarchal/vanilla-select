@@ -1,0 +1,7 @@
+dist
+css
+public
+pnpm-lock.yaml
+test-results
+playwright-report
+.vscode

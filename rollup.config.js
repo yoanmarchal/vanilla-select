@@ -10,7 +10,14 @@ export default {
   output: [
     { file: pkg.module, format: 'es', sourcemap: true, banner },
     { file: pkg.main, format: 'cjs', exports: 'default', sourcemap: true, banner },
-    { file: 'dist/select.umd.js', format: 'umd', name: 'Select', exports: 'default', sourcemap: true, banner },
+    {
+      file: 'dist/select.umd.js',
+      format: 'umd',
+      name: 'Select',
+      exports: 'default',
+      sourcemap: true,
+      banner,
+    },
     {
       file: pkg.unpkg, // dist/select.umd.min.js
       format: 'umd',

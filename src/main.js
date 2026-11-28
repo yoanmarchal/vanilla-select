@@ -7,21 +7,38 @@
  *
  * The native <select> stays in the DOM and remains the source of truth for
  * forms: submission, `required` validation and form reset all keep working.
+ *
+ * Three rendering modes:
+ * - "custom"      the ARIA combobox built by this library (default, and always with search)
+ * - "base-select" a real <select> styled with `appearance: base-select` (opt-in, `native: 'auto'`)
+ * - "os"          a real <select> with the operating system picker (opt-in, `nativeOnTouch`)
  */
 
 const instances = new WeakMap()
 let uid = 0
 
+const pluralRules = typeof Intl !== 'undefined' ? new Intl.PluralRules('en') : null
+
 const DEFAULTS = {
+  /** Editable combobox with list filtering (also `data-search`). */
   search: false,
-  // text announced/shown when a search has no result
-  noResultsText: 'No results',
-  // validation message used when a required select still shows a placeholder
-  // whose value is not empty (e.g. legacy value="hide")
-  requiredMessage: 'Please select an item in the list.',
-  // show a button that resets the selection to the placeholder
+  /** Show a button that resets the selection to the placeholder (also `data-clearable`). */
   clearable: false,
+  /**
+   * 'auto': use a native `appearance: base-select` <select> where the browser supports it
+   * (not with search). false: always build the custom combobox.
+   */
+  native: false,
+  /** Keep the operating system picker on touch devices (`pointer: coarse`), not with search. */
+  nativeOnTouch: false,
+  // --- texts (i18n) ---
+  noResultsText: 'No results',
+  /** Announced to screen readers while filtering. */
+  resultsText: (count) =>
+    `${count} ${pluralRules && pluralRules.select(count) === 'one' ? 'result' : 'results'}`,
   clearLabel: 'Clear selection',
+  /** Validation message for a required select whose placeholder has a non-empty value. */
+  requiredMessage: 'Please select an item in the list.',
 }
 
 // ARIA attributes authored on the native <select> that must follow the visible control
@@ -31,16 +48,17 @@ let warnedHidePlaceholder = false
 
 const PAGE_STEP = 10
 const TYPEAHEAD_DELAY = 500
+const ANNOUNCE_DELAY = 400
 
-const isPrintableKey = (e) =>
-  e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
+const isPrintableKey = (e) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
 
-const normalize = (str) =>
-  String(str)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .trim()
+const normalize = (str) => String(str).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+
+const cssSupports = (...args) =>
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports(...args)
+
+const matchesMedia = (query) =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
 
 export default class Select {
   /**
@@ -64,32 +82,32 @@ export default class Select {
     }
 
     this.options = { ...DEFAULTS, ...(options || {}) }
-    if (select.hasAttribute('data-search')) {
-      this.options.search = true
-    }
-    if (select.hasAttribute('data-clearable')) {
-      this.options.clearable = true
-    }
+    if (select.hasAttribute('data-search')) this.options.search = true
+    if (select.hasAttribute('data-clearable')) this.options.clearable = true
 
     this.originalSelect = select
     this.id = select.id || `vanilla-select-${++uid}`
-    this.selected = null // label of the selected option (kept for backward compatibility)
+    this.mode = this.resolveMode()
+    this.selected = null // label of the selected option, null for the placeholder
     this.isOpen = false
-    this.items = [] // [{ option, li, label, value, disabled }]
+    this.items = [] // [{ option, li, label, value, disabled, hidden }]
+    this.placeholder = null
     this.activeIndex = -1
     this.customSelect = {
-      wrapper: null, // wrapper element
-      el: null, // combobox element (span-like div, or input when searching)
-      options: null, // listbox element
-      optionsItems: null, // NodeList of rendered options
+      wrapper: null, // wrapper element (carries the theme custom properties)
+      el: null, // focusable control: combobox div/input, or the <select> in native modes
+      options: null, // listbox element (custom mode only)
+      optionsItems: null, // NodeList of rendered options (custom mode only)
     }
 
     this._typeahead = { text: '', timer: null }
+    this._announceTimer = null
     this._abort = new AbortController() // removes every listener at once on destroy()
     this._syncing = false
 
     instances.set(select, this)
-    this.init()
+    if (this.mode === 'custom') this.init()
+    else this.initNative()
   }
 
   /** Returns the instance attached to a <select>, if any. */
@@ -97,8 +115,17 @@ export default class Select {
     return instances.get(el) || null
   }
 
+  /** @returns {'custom' | 'base-select' | 'os'} */
+  resolveMode() {
+    const { search, native, nativeOnTouch } = this.options
+    if (search) return 'custom'
+    if (nativeOnTouch && matchesMedia('(pointer: coarse)')) return 'os'
+    if (native === 'auto' && cssSupports('appearance', 'base-select')) return 'base-select'
+    return 'custom'
+  }
+
   // ---------------------------------------------------------------------------
-  // Setup
+  // Setup: custom mode
   // ---------------------------------------------------------------------------
 
   init() {
@@ -160,6 +187,7 @@ export default class Select {
 
   /** Mirrors required state and help/error references from the native select. */
   syncAria() {
+    if (this.mode !== 'custom') return
     const select = this.originalSelect
     const el = this.customSelect.el
 
@@ -203,12 +231,11 @@ export default class Select {
   /** (Re)builds the listbox from the native <option>/<optgroup> elements. */
   renderOptions() {
     const listbox = this.customSelect.options
-    listbox.textContent = ''
+    const fragment = document.createDocumentFragment()
     this.items = []
-    this.placeholder = null
+    this.placeholder = this.findPlaceholder()
 
-    const children = Array.from(this.originalSelect.children)
-    children.forEach((child, childIndex) => {
+    Array.from(this.originalSelect.children).forEach((child, childIndex) => {
       if (child.tagName === 'OPTGROUP') {
         const group = document.createElement('ul')
         const groupLabel = document.createElement('li')
@@ -224,20 +251,9 @@ export default class Select {
         Array.from(child.children).forEach((option) => {
           if (option.tagName === 'OPTION') this.renderOption(option, group, child.disabled)
         })
-        listbox.appendChild(group)
-      } else if (child.tagName === 'OPTION') {
-        if (childIndex === 0 && this.isPlaceholder(child)) {
-          this.placeholder = child
-          if (child.value !== '' && !warnedHidePlaceholder && typeof console !== 'undefined') {
-            warnedHidePlaceholder = true
-            console.warn(
-              `Select: placeholder option with value="${child.value}" is deprecated, use value="" ` +
-                'so native `required` validation recognises it as empty.'
-            )
-          }
-          return
-        }
-        this.renderOption(child, listbox, false)
+        fragment.appendChild(group)
+      } else if (child.tagName === 'OPTION' && child !== this.placeholder) {
+        this.renderOption(child, fragment, false)
       }
     })
 
@@ -247,10 +263,12 @@ export default class Select {
       empty.setAttribute('role', 'presentation')
       empty.textContent = this.options.noResultsText
       empty.hidden = true
-      listbox.appendChild(empty)
+      fragment.appendChild(empty)
       this.emptyEl = empty
     }
 
+    // single DOM write: keeps large lists (thousands of options) fast to (re)build
+    listbox.replaceChildren(fragment)
     this.customSelect.optionsItems = listbox.querySelectorAll('[role="option"]')
 
     const placeholderText = this.placeholder ? this.placeholder.textContent.trim() : ''
@@ -272,18 +290,35 @@ export default class Select {
     li.setAttribute('aria-selected', 'false')
     li.dataset.value = option.value
     li.dataset.index = String(index)
-    // `rel` kept for backward compatibility with existing styles/scripts
-    li.setAttribute('rel', option.value)
     li.textContent = label
     if (disabled) li.setAttribute('aria-disabled', 'true')
     if (option.hidden) li.hidden = true
 
     parent.appendChild(li)
-    this.items.push({ option, li, label, value: option.value, disabled, hidden: option.hidden })
+    this.items.push({
+      option,
+      li,
+      label,
+      normalized: normalize(label),
+      value: option.value,
+      disabled,
+      hidden: option.hidden,
+    })
   }
 
-  isPlaceholder(option) {
-    return option.value === '' || option.value === 'hide' || option.hidden
+  /** First option acting as placeholder: value="" (or legacy value="hide", or hidden). */
+  findPlaceholder() {
+    const first = this.originalSelect.firstElementChild
+    if (!first || first.tagName !== 'OPTION') return null
+    if (!(first.value === '' || first.value === 'hide' || first.hidden)) return null
+    if (first.value !== '' && !warnedHidePlaceholder && typeof console !== 'undefined') {
+      warnedHidePlaceholder = true
+      console.warn(
+        `Select: placeholder option with value="${first.value}" is deprecated, use value="" ` +
+          'so native `required` validation recognises it as empty.'
+      )
+    }
+    return first
   }
 
   findLabel() {
@@ -295,10 +330,6 @@ export default class Select {
     }
     return select.closest('label')
   }
-
-  // ---------------------------------------------------------------------------
-  // Events
-  // ---------------------------------------------------------------------------
 
   setClearButton() {
     if (!this.options.clearable) return
@@ -322,10 +353,8 @@ export default class Select {
     const supported =
       typeof HTMLElement !== 'undefined' &&
       Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover') &&
-      typeof CSS !== 'undefined' &&
-      typeof CSS.supports === 'function' &&
-      CSS.supports('position-area: block-end') &&
-      CSS.supports('width: anchor-size(width)')
+      cssSupports('position-area: block-end') &&
+      cssSupports('width: anchor-size(width)')
 
     this._usePopover = supported
     if (!supported) return
@@ -338,9 +367,120 @@ export default class Select {
     this.customSelect.wrapper.classList.add('uses-popover')
   }
 
+  // ---------------------------------------------------------------------------
+  // Setup: native modes ("base-select" and "os")
+  // ---------------------------------------------------------------------------
+
+  initNative() {
+    const select = this.originalSelect
+    this.setWrapper()
+    this.customSelect.wrapper.classList.add('is-native', `is-${this.mode}`)
+    select.classList.add('select-native')
+    this.customSelect.el = select
+    this.placeholder = this.findPlaceholder()
+    this.setClearButton()
+    this.setCommonEvents()
+
+    this.listen(select, 'change', () => {
+      if (this._syncing) return
+      this.renderNative()
+      this.dispatch('vs:change', this.changeDetail())
+    })
+
+    this.renderNative()
+    this.syncDisabled()
+  }
+
+  renderNative() {
+    const select = this.originalSelect
+    const option = select.options[select.selectedIndex]
+    const hasValue = !!option && option !== this.placeholder
+    this.selected = hasValue ? option.textContent.trim() : null
+    this.customSelect.wrapper.classList.toggle('has-value', hasValue)
+    if (this.clearButton) this.clearButton.hidden = !hasValue
+    this.updateValidity()
+  }
+
+  // ---------------------------------------------------------------------------
+  // Events
+  // ---------------------------------------------------------------------------
+
   listen(target, type, handler, options = {}) {
     const opts = typeof options === 'boolean' ? { capture: options } : options
     target.addEventListener(type, handler, { ...opts, signal: this._abort.signal })
+  }
+
+  /** Listeners shared by every mode. */
+  setCommonEvents() {
+    const select = this.originalSelect
+
+    if (this.clearButton) {
+      this.listen(this.clearButton, 'click', () => {
+        this.close()
+        this.clear()
+        this.focus()
+      })
+    }
+
+    // Close on outside pointer interaction. Also the cleanup point for widgets
+    // whose DOM was removed without destroy() (SPA frameworks): document-level
+    // listeners would otherwise keep the instance and its nodes alive.
+    this.listen(
+      document,
+      'pointerdown',
+      (e) => {
+        if (!this.customSelect.wrapper.isConnected) {
+          this.destroy()
+          return
+        }
+        if (!this.isOpen) return
+        const path = e.composedPath ? e.composedPath() : []
+        const inside = path.length
+          ? path.includes(this.customSelect.wrapper)
+          : this.customSelect.wrapper.contains(e.target)
+        if (!inside) this.close()
+      },
+      true
+    )
+    this.listen(document, 'focusin', () => {
+      if (!this.customSelect.wrapper.isConnected) this.destroy()
+    })
+
+    // Native validation: surface the error on the visible control.
+    this.listen(select, 'invalid', () => {
+      if (this.mode === 'custom') this.customSelect.el.setAttribute('aria-invalid', 'true')
+      this.customSelect.wrapper.classList.add('is-invalid')
+      if (this.mode === 'custom') this.focus()
+    })
+
+    // Form reset happens after the event, so defer the sync. Delegated on the
+    // document so it keeps working if the select moves to another form.
+    this.listen(document, 'reset', (e) => {
+      if (e.target === select.form) setTimeout(() => this.syncFromNative(), 0)
+    })
+
+    // Options added/removed/changed, or select attributes changed.
+    if (typeof MutationObserver !== 'undefined') {
+      this._observer = new MutationObserver((mutations) => {
+        // attribute changes on the <select> itself only need a state sync;
+        // anything touching options/optgroups needs a rebuild
+        const structural = mutations.some((m) => m.type !== 'attributes' || m.target !== select)
+        if (structural) {
+          this.refresh()
+        } else {
+          this.syncDisabled()
+          this.syncAria()
+          this.updateValidity()
+        }
+      })
+      this._observer.observe(select, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['disabled', 'label', 'value', 'hidden', 'required', ...FORWARDED_ARIA],
+      })
+    }
   }
 
   setEvents() {
@@ -357,8 +497,13 @@ export default class Select {
       this.listen(el, 'input', () => this.onSearchInput())
     }
 
-    // Keep focus on the combobox while interacting with the list.
-    this.listen(listbox, 'mousedown', (e) => e.preventDefault())
+    // Keep focus on the combobox while interacting with the options. Only on
+    // options: a mousedown on the list itself (its scrollbar) must keep its default.
+    this.listen(listbox, 'mousedown', (e) => {
+      if (e.target !== listbox) e.preventDefault()
+    })
+    // A scrollbar drag focuses the (tabindex=-1) list; send focus back.
+    this.listen(listbox, 'focus', () => this.focus())
     this.listen(listbox, 'click', (e) => {
       const li = e.target.closest('[role="option"]')
       if (!li || !listbox.contains(li)) return
@@ -384,34 +529,6 @@ export default class Select {
       }
     })
 
-    if (this.clearButton) {
-      this.listen(this.clearButton, 'click', () => {
-        this.close()
-        this.clear()
-        this.focus()
-      })
-    }
-
-    // Close on outside pointer interaction. Also the cleanup point for widgets
-    // whose DOM was removed without destroy() (SPA frameworks): document-level
-    // listeners would otherwise keep the instance and its nodes alive.
-    this._onDocumentPointer = (e) => {
-      if (!this.customSelect.wrapper.isConnected) {
-        this.destroy()
-        return
-      }
-      if (!this.isOpen) return
-      const path = e.composedPath ? e.composedPath() : []
-      const inside = path.length
-        ? path.includes(this.customSelect.wrapper)
-        : this.customSelect.wrapper.contains(e.target)
-      if (!inside) this.close()
-    }
-    this.listen(document, 'pointerdown', this._onDocumentPointer, true)
-    this.listen(document, 'focusin', () => {
-      if (!this.customSelect.wrapper.isConnected) this.destroy()
-    })
-
     // Clicking the <label> should focus the custom control, not the hidden select.
     if (this.labelEl) {
       this.listen(this.labelEl, 'click', (e) => {
@@ -426,41 +543,7 @@ export default class Select {
       if (!this._syncing) this.syncFromNative()
     })
 
-    // Native validation: surface the error on the visible control.
-    this.listen(this.originalSelect, 'invalid', () => {
-      this.customSelect.el.setAttribute('aria-invalid', 'true')
-      this.customSelect.wrapper.classList.add('is-invalid')
-      this.focus()
-    })
-
-    const form = this.originalSelect.form
-    if (form) {
-      // reset happens after the event, so defer the sync
-      this.listen(form, 'reset', () => setTimeout(() => this.syncFromNative(), 0))
-    }
-
-    // Options added/removed/changed, or select enabled/disabled.
-    if (typeof MutationObserver !== 'undefined') {
-      this._observer = new MutationObserver((mutations) => {
-        // attribute changes on the <select> itself only need a state sync;
-        // anything touching options/optgroups needs a rebuild
-        const structural = mutations.some((m) => m.type !== 'attributes' || m.target !== this.originalSelect)
-        if (structural) {
-          this.refresh()
-        } else {
-          this.syncDisabled()
-          this.syncAria()
-          this.updateValidity()
-        }
-      })
-      this._observer.observe(this.originalSelect, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ['disabled', 'label', 'value', 'hidden', 'required', ...FORWARDED_ARIA],
-      })
-    }
+    this.setCommonEvents()
   }
 
   onKeydown(e) {
@@ -567,8 +650,8 @@ export default class Select {
     let count = 0
 
     this.items.forEach((item, index) => {
-      const match = !item.hidden && (!query || normalize(item.label).includes(query))
-      item.li.hidden = !match
+      const match = !item.hidden && (!query || item.normalized.includes(query))
+      if (item.li.hidden === match) item.li.hidden = !match // avoid needless DOM writes
       if (match) {
         count++
         if (firstMatch === -1 && !item.disabled) firstMatch = index
@@ -581,7 +664,7 @@ export default class Select {
     })
 
     if (this.emptyEl) this.emptyEl.hidden = count > 0
-    this.announce(count ? `${count} result${count > 1 ? 's' : ''}` : this.options.noResultsText)
+    this.announce(count ? this.options.resultsText(count) : this.options.noResultsText, { delay: true })
 
     if (!this.isOpen) this.open()
     this.setActive(firstMatch)
@@ -597,14 +680,15 @@ export default class Select {
 
     // same key repeated cycles through matches; otherwise search from current
     const allSame = state.text.split('').every((c) => c === state.text[0])
-    const term = allSame ? state.text[0] : state.text
-    const start = this.activeIndex === -1 ? 0 : this.activeIndex + (allSame || state.text.length === 1 ? 1 : 0)
+    const term = normalize(allSame ? state.text[0] : state.text)
+    const start =
+      this.activeIndex === -1 ? 0 : this.activeIndex + (allSame || state.text.length === 1 ? 1 : 0)
     const n = this.items.length
 
     for (let i = 0; i < n; i++) {
       const index = (start + i) % n
       const item = this.items[index]
-      if (!item.disabled && !item.hidden && normalize(item.label).startsWith(normalize(term))) {
+      if (!item.disabled && !item.hidden && item.normalized.startsWith(term)) {
         this.setActive(index)
         if (select) this.selectIndex(index)
         return
@@ -692,8 +776,18 @@ export default class Select {
     return this.originalSelect.disabled
   }
 
+  /** Opens the list. In native modes, opens the browser picker when allowed (user activation). */
   open() {
-    if (this.isOpen || this.isDisabled()) return
+    if (this.isDisabled()) return
+    if (this.mode !== 'custom') {
+      try {
+        this.originalSelect.showPicker()
+      } catch {
+        // showPicker requires a user gesture; nothing to do otherwise
+      }
+      return
+    }
+    if (this.isOpen) return
     this.isOpen = true
     this.customSelect.wrapper.classList.add('active')
     this.customSelect.el.setAttribute('aria-expanded', 'true')
@@ -707,10 +801,11 @@ export default class Select {
 
     const selectedIndex = this.items.findIndex((item) => item.option.selected)
     this.setActive(this.isNavigable(selectedIndex) ? selectedIndex : this.activeIndex)
+    this.dispatch('vs:open')
   }
 
   close() {
-    if (!this.isOpen) return
+    if (this.mode !== 'custom' || !this.isOpen) return
     this.isOpen = false
     this.customSelect.wrapper.classList.remove('active', 'is-flipped')
     this.customSelect.el.setAttribute('aria-expanded', 'false')
@@ -723,6 +818,7 @@ export default class Select {
       this.resetFilter()
       this.restoreSearchText()
     }
+    this.dispatch('vs:close')
   }
 
   toggle() {
@@ -745,30 +841,41 @@ export default class Select {
     if (listHeight > below && above > below) wrapper.classList.add('is-flipped')
   }
 
-  /** @deprecated use toggle() */
-  toggleActiveClass() {
-    this.toggle()
-  }
-
   focus() {
     this.customSelect.el.focus()
   }
 
   /**
-   * Selects the option with the given value.
+   * Selects the option with the given value (`''` or the placeholder value clears).
    * @param {string} value
    * @param {{ silent?: boolean }} [opts] - silent: don't dispatch events
    * @returns {boolean} whether an option matched
    */
   setValue(value, { silent = false } = {}) {
-    const index = this.items.findIndex((item) => item.value === String(value))
-    if (index === -1) {
-      if (this.placeholder && this.placeholder.value === String(value)) {
-        this.clear({ silent })
-        return true
-      }
-      return false
+    const wanted = String(value)
+    if (this.placeholder && this.placeholder.value === wanted) {
+      this.clear({ silent })
+      return true
     }
+
+    if (this.mode !== 'custom') {
+      const option = Array.from(this.originalSelect.options).find(
+        (o) =>
+          o.value === wanted &&
+          o !== this.placeholder &&
+          !o.disabled &&
+          !(o.parentElement && o.parentElement.disabled)
+      )
+      if (!option) return false
+      const changed = !option.selected
+      option.selected = true
+      this.renderNative()
+      if (changed && !silent) this.emitChange(option)
+      return true
+    }
+
+    const index = this.items.findIndex((item) => item.value === wanted)
+    if (index === -1) return false
     this.selectIndex(index, { silent })
     return true
   }
@@ -780,25 +887,34 @@ export default class Select {
    */
   clear({ silent = false } = {}) {
     const select = this.originalSelect
-    const before = select.value
+    const before = select.selectedIndex
     if (this.placeholder) this.placeholder.selected = true
     else select.selectedIndex = -1
-    this.render(-1)
-    if (this.options.search) this.resetFilter()
-    if (!silent && select.value !== before) this.emit('change', '')
+
+    if (this.mode === 'custom') {
+      this.render(-1)
+      if (this.options.search) this.resetFilter()
+    } else {
+      this.renderNative()
+    }
+    if (!silent && select.selectedIndex !== before) this.emitChange(null)
   }
 
-  /** Rebuilds the custom options from the native <select> (call after changing options). */
+  /** Re-reads the native <select> (call after changing options without DOM mutations). */
   refresh() {
+    if (this.mode !== 'custom') {
+      this.placeholder = this.findPlaceholder()
+      this.renderNative()
+      this.syncDisabled()
+      return
+    }
     const wasOpen = this.isOpen
+    this.isOpen = false
     this.renderOptions()
     this.syncFromNative()
     this.syncDisabled()
     this.syncAria()
-    if (wasOpen) {
-      this.isOpen = false
-      this.open()
-    }
+    if (wasOpen) this.open()
   }
 
   /** Removes the custom UI and restores the native <select>. */
@@ -809,10 +925,11 @@ export default class Select {
     this._abort.abort()
     if (this._observer) this._observer.disconnect()
     clearTimeout(this._typeahead.timer)
+    clearTimeout(this._announceTimer)
 
     const { wrapper } = this.customSelect
     const select = this.originalSelect
-    select.classList.remove('select-hidden')
+    select.classList.remove('select-hidden', 'select-native')
     select.removeAttribute('tabindex')
     select.removeAttribute('aria-hidden')
     if (this._ownsValidity) select.setCustomValidity('')
@@ -831,17 +948,21 @@ export default class Select {
     const item = this.items[index]
     if (!item || item.disabled) return
 
-    const changed = !item.option.selected || this.originalSelect.value !== item.value
+    const changed = !item.option.selected
     item.option.selected = true
     this.render(index)
 
     this.customSelect.el.removeAttribute('aria-invalid')
     this.customSelect.wrapper.classList.remove('is-invalid')
 
-    if (changed && !silent) this.emit('change', item.label)
+    if (changed && !silent) this.emitChange(item.option)
   }
 
   syncFromNative() {
+    if (this.mode !== 'custom') {
+      this.renderNative()
+      return
+    }
     const selectedOption = this.originalSelect.options[this.originalSelect.selectedIndex]
     const index = this.items.findIndex((item) => item.option === selectedOption)
     this.render(index)
@@ -849,8 +970,11 @@ export default class Select {
 
   syncDisabled() {
     const disabled = this.isDisabled()
-    const el = this.customSelect.el
     this.customSelect.wrapper.classList.toggle('is-disabled', disabled)
+    if (this.clearButton) this.clearButton.disabled = disabled
+    if (this.mode !== 'custom') return
+
+    const el = this.customSelect.el
     if (disabled) {
       this.close()
       el.setAttribute('aria-disabled', 'true')
@@ -863,10 +987,12 @@ export default class Select {
     }
   }
 
-  /** Reflects the item at `index` (or the placeholder when -1) in the UI. */
+  /** Reflects the item at `index` (or the placeholder when -1) in the custom UI. */
   render(index) {
     const item = this.items[index]
-    this.items.forEach((it, i) => it.li.setAttribute('aria-selected', String(i === index)))
+    const prev = this.items.find((it) => it.li.getAttribute('aria-selected') === 'true')
+    if (prev && prev !== item) prev.li.setAttribute('aria-selected', 'false')
+    if (item) item.li.setAttribute('aria-selected', 'true')
 
     this.selected = item ? item.label : null
     this.customSelect.wrapper.classList.toggle('has-value', !!item)
@@ -919,7 +1045,7 @@ export default class Select {
 
   resetFilter() {
     this.items.forEach((item) => {
-      item.li.hidden = !!item.hidden
+      if (item.li.hidden !== !!item.hidden) item.li.hidden = !!item.hidden
     })
     this.customSelect.options.querySelectorAll('[role="group"]').forEach((group) => {
       group.hidden = false
@@ -928,20 +1054,52 @@ export default class Select {
     this.announce('')
   }
 
-  announce(message) {
-    if (this.statusEl) this.statusEl.textContent = message
+  /**
+   * Updates the live region. While typing, the announcement is debounced so screen
+   * readers read the final count instead of one message per keystroke.
+   */
+  announce(message, { delay = false } = {}) {
+    if (!this.statusEl) return
+    clearTimeout(this._announceTimer)
+    if (!delay) {
+      this.statusEl.textContent = message
+      return
+    }
+    this._announceTimer = setTimeout(() => {
+      if (this.statusEl) this.statusEl.textContent = message
+    }, ANNOUNCE_DELAY)
   }
 
-  emit(eventName, data) {
+  /** @returns {{ value: string, label: string, option: HTMLOptionElement | null }} */
+  changeDetail() {
+    const select = this.originalSelect
+    const option = select.options[select.selectedIndex] || null
+    const isPlaceholder = !option || option === this.placeholder
+    return {
+      value: select.value,
+      label: isPlaceholder ? '' : option.textContent.trim(),
+      option: isPlaceholder ? null : option,
+    }
+  }
+
+  /**
+   * Programmatic or custom-UI selection: dispatch what a user change on a native
+   * <select> would (`input`, `change`), plus `vs:change` with details.
+   */
+  emitChange() {
+    const detail = this.changeDetail()
     this._syncing = true
     try {
-      // keep native listeners (frameworks, form libs) in sync
       this.originalSelect.dispatchEvent(new Event('input', { bubbles: true }))
-      // `detail` is the selected label (backward compatible)
-      this.originalSelect.dispatchEvent(new CustomEvent(eventName, { bubbles: true, detail: data }))
+      this.originalSelect.dispatchEvent(new CustomEvent('change', { bubbles: true, detail }))
     } finally {
       this._syncing = false
     }
+    this.dispatch('vs:change', detail)
+  }
+
+  dispatch(type, detail = null) {
+    this.originalSelect.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }))
   }
 
   // ---------------------------------------------------------------------------

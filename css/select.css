@@ -10,7 +10,7 @@
   --vs-active-bg: #495057;
   --vs-focus: #2f5bd3;
   --vs-invalid: #dc3545;
-  --vs-radius: .25rem;
+  --vs-radius: 0.25rem;
   --vs-width: 13.75rem;
   --vs-height: 2.5rem;
   --vs-font-size: 1rem;
@@ -284,6 +284,118 @@
     position-try-fallbacks: flip-block;
   }
 }
+.select.is-native > .select-native {
+  appearance: none;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: var(--vs-height);
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.9375rem 2.25rem;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--vs-fg);
+  background-color: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
+  cursor: pointer;
+}
+.select.is-native > .select-native:hover {
+  background-color: var(--vs-bg-hover);
+}
+.select.is-native > .select-native:focus {
+  outline: none;
+}
+.select.is-native > .select-native:focus-visible {
+  outline: 2px solid var(--vs-focus);
+  outline-offset: 2px;
+}
+.select.is-native > .select-native:disabled {
+  cursor: not-allowed;
+}
+
+.select.is-native.is-clearable > .select-native {
+  padding-inline-end: 4.25rem;
+}
+
+.select.is-native.is-invalid > .select-native {
+  border-color: var(--vs-invalid);
+}
+
+.select.is-native:not(.has-value) > .select-native {
+  color: var(--vs-muted);
+}
+
+.select.is-base-select > .select-native,
+.select.is-base-select > .select-native::picker(select) {
+  appearance: base-select;
+}
+
+.select.is-base-select > .select-native::picker-icon {
+  display: none;
+}
+.select.is-base-select > .select-native::picker(select) {
+  box-sizing: border-box;
+  max-height: var(--vs-list-max-height);
+  margin-block: 2px;
+  padding: 0;
+  color: var(--vs-fg);
+  background-color: var(--vs-list-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
+  position-try-fallbacks: flip-block;
+}
+.select.is-base-select > .select-native option {
+  padding-block: 0.75rem;
+  padding-inline: 0.9375rem 1rem;
+  color: var(--vs-fg);
+  border-top: 1px solid var(--vs-separator);
+}
+.select.is-base-select > .select-native option:first-child {
+  border-top: 0;
+}
+.select.is-base-select > .select-native option:first-child[value=""] {
+  display: none;
+}
+.select.is-base-select > .select-native option:checked {
+  font-weight: 600;
+}
+.select.is-base-select > .select-native option::checkmark {
+  order: 1;
+  margin-inline-start: auto;
+}
+.select.is-base-select > .select-native option:hover, .select.is-base-select > .select-native option:focus-visible {
+  color: var(--vs-active-fg);
+  background-color: var(--vs-active-bg);
+  outline: none;
+}
+.select.is-base-select > .select-native option:disabled {
+  color: var(--vs-muted);
+  text-decoration: line-through;
+  background: none;
+}
+.select.is-base-select > .select-native optgroup {
+  padding-block-start: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--vs-muted);
+}
+.select.is-base-select > .select-native optgroup option {
+  font-size: var(--vs-font-size);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  padding-inline-start: 1.5625rem;
+}
+
+.select.is-base-select:has(> .select-native:open)::after {
+  margin-top: -0.1rem;
+  transform: rotate(-135deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .select-styled,
   .select-options [role=option] {

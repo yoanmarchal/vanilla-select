@@ -23,7 +23,7 @@
   --vs-active-bg: #495057;
   --vs-focus: #2f5bd3;
   --vs-invalid: #dc3545;
-  --vs-radius: .25rem;
+  --vs-radius: 0.25rem;
   --vs-width: 13.75rem;
   --vs-height: 2.5rem;
   --vs-font-size: 1rem;
@@ -89,13 +89,13 @@
   // Chevron drawn with borders in currentColor: unlike a background-image it
   // stays visible in forced-colors (Windows High Contrast) mode.
   &::after {
-    content: "";
+    content: '';
     position: absolute;
     top: 50%;
-    inset-inline-end: .9rem;
-    width: .45rem;
-    height: .45rem;
-    margin-top: -.35rem;
+    inset-inline-end: 0.9rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin-top: -0.35rem;
     border-right: 2px solid currentColor;
     border-bottom: 2px solid currentColor;
     transform: rotate(45deg);
@@ -104,7 +104,7 @@
 
   &.active {
     &::after {
-      margin-top: -.1rem;
+      margin-top: -0.1rem;
       transform: rotate(-135deg);
     }
 
@@ -115,7 +115,7 @@
 
   &.is-disabled {
     cursor: not-allowed;
-    opacity: .6;
+    opacity: 0.6;
 
     .select-styled {
       pointer-events: none;
@@ -136,8 +136,8 @@
   width: 100%;
   min-height: var(--vs-height);
   margin: 0;
-  padding-block: .5rem;
-  padding-inline: .9375rem 2.25rem;
+  padding-block: 0.5rem;
+  padding-inline: 0.9375rem 2.25rem;
   font: inherit;
   font-weight: 400;
   line-height: 1.5;
@@ -146,7 +146,7 @@
   border: 1px solid var(--vs-border);
   border-radius: var(--vs-radius);
   overflow-wrap: anywhere;
-  transition: background-color .2s ease-in;
+  transition: background-color 0.2s ease-in;
 
   &:hover,
   .select.active > & {
@@ -181,7 +181,7 @@
   box-sizing: border-box;
   width: 1.75rem;
   height: 1.75rem;
-  margin: -.875rem 0 0;
+  margin: -0.875rem 0 0;
   padding: 0;
   font: inherit;
   color: var(--vs-muted);
@@ -193,11 +193,11 @@
   // the "×" is drawn with two borders in currentColor (visible in forced colors)
   &::before,
   &::after {
-    content: "";
+    content: '';
     position: absolute;
     top: 50%;
     left: 50%;
-    width: .8rem;
+    width: 0.8rem;
     height: 0;
     border-top: 2px solid currentColor;
     transform: translate(-50%, -50%) rotate(45deg);
@@ -260,27 +260,29 @@
     list-style: none;
   }
 
-  [role="option"] {
+  [role='option'] {
     position: relative;
     margin: 0;
-    padding-block: .75rem;
-    padding-inline: .9375rem 2.25rem;
+    padding-block: 0.75rem;
+    padding-inline: 0.9375rem 2.25rem;
     border-top: 1px solid var(--vs-separator);
-    transition: background-color .15s ease-in, color .15s ease-in;
+    transition:
+      background-color 0.15s ease-in,
+      color 0.15s ease-in;
 
     // Selected option: a checkmark in addition to the bolder weight, so the
     // state does not rely on font weight alone.
-    &[aria-selected="true"] {
+    &[aria-selected='true'] {
       font-weight: 600;
 
       &::after {
-        content: "";
+        content: '';
         position: absolute;
         top: 50%;
         inset-inline-end: 1rem;
-        width: .35rem;
-        height: .7rem;
-        margin-top: -.45rem;
+        width: 0.35rem;
+        height: 0.7rem;
+        margin-top: -0.45rem;
         border-right: 2px solid currentColor;
         border-bottom: 2px solid currentColor;
         transform: rotate(45deg);
@@ -292,7 +294,7 @@
       background: var(--vs-active-bg);
     }
 
-    &[aria-disabled="true"] {
+    &[aria-disabled='true'] {
       cursor: not-allowed;
       color: var(--vs-muted);
       background: none;
@@ -300,29 +302,29 @@
     }
   }
 
-  > [role="option"]:first-child,
+  > [role='option']:first-child,
   > .select-group:first-child > .select-group-label {
     border-top: 0;
   }
 
   .select-group-label {
-    padding-block: .5rem .25rem;
-    padding-inline: .9375rem;
-    font-size: .75rem;
+    padding-block: 0.5rem 0.25rem;
+    padding-inline: 0.9375rem;
+    font-size: 0.75rem;
     font-weight: 700;
-    letter-spacing: .04em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--vs-muted);
     cursor: default;
   }
 
-  .select-group [role="option"] {
+  .select-group [role='option'] {
     padding-inline-start: 1.5625rem;
   }
 
   .select-empty {
-    padding-block: .75rem;
-    padding-inline: .9375rem;
+    padding-block: 0.75rem;
+    padding-inline: 0.9375rem;
     color: var(--vs-muted);
     cursor: default;
   }
@@ -348,9 +350,147 @@
   }
 }
 
+// ---------------------------------------------------------------------------
+// Native modes: a real <select> styled with the same tokens.
+// "os": closed control styled, the operating system picker opens (touch devices).
+// "base-select": fully styled with `appearance: base-select` (browser-rendered list).
+// ---------------------------------------------------------------------------
+
+.select.is-native > .select-native {
+  appearance: none;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: var(--vs-height);
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.9375rem 2.25rem;
+  font: inherit;
+  line-height: 1.5;
+  color: var(--vs-fg);
+  background-color: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--vs-bg-hover);
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--vs-focus);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.select.is-native.is-clearable > .select-native {
+  padding-inline-end: 4.25rem;
+}
+
+.select.is-native.is-invalid > .select-native {
+  border-color: var(--vs-invalid);
+}
+
+// placeholder shown in the muted color while selected
+.select.is-native:not(.has-value) > .select-native {
+  color: var(--vs-muted);
+}
+
+.select.is-base-select > .select-native,
+.select.is-base-select > .select-native::picker(select) {
+  appearance: base-select;
+}
+
+.select.is-base-select > .select-native {
+  // the wrapper draws the chevron, as in custom mode
+  &::picker-icon {
+    display: none;
+  }
+
+  &::picker(select) {
+    box-sizing: border-box;
+    max-height: var(--vs-list-max-height);
+    margin-block: 2px;
+    padding: 0;
+    color: var(--vs-fg);
+    background-color: var(--vs-list-bg);
+    border: 1px solid var(--vs-border);
+    border-radius: var(--vs-radius);
+    position-try-fallbacks: flip-block;
+  }
+
+  option {
+    padding-block: 0.75rem;
+    padding-inline: 0.9375rem 1rem;
+    color: var(--vs-fg);
+    border-top: 1px solid var(--vs-separator);
+
+    &:first-child {
+      border-top: 0;
+    }
+
+    // the placeholder is not a choice in the list (use the clear button instead)
+    &:first-child[value=''] {
+      display: none;
+    }
+
+    &:checked {
+      font-weight: 600;
+    }
+
+    &::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+    }
+
+    &:hover,
+    &:focus-visible {
+      color: var(--vs-active-fg);
+      background-color: var(--vs-active-bg);
+      outline: none;
+    }
+
+    &:disabled {
+      color: var(--vs-muted);
+      text-decoration: line-through;
+      background: none;
+    }
+  }
+
+  optgroup {
+    padding-block-start: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--vs-muted);
+
+    option {
+      font-size: var(--vs-font-size);
+      font-weight: 400;
+      letter-spacing: normal;
+      text-transform: none;
+      padding-inline-start: 1.5625rem;
+    }
+  }
+}
+
+.select.is-base-select:has(> .select-native:open)::after {
+  margin-top: -0.1rem;
+  transform: rotate(-135deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .select-styled,
-  .select-options [role="option"] {
+  .select-options [role='option'] {
     transition: none;
   }
 }
@@ -374,13 +514,13 @@
   .select-options {
     border-color: CanvasText;
 
-    [role="option"].is-active {
+    [role='option'].is-active {
       forced-color-adjust: none;
       color: HighlightText;
       background: Highlight;
     }
 
-    [role="option"][aria-disabled="true"] {
+    [role='option'][aria-disabled='true'] {
       color: GrayText;
     }
   }

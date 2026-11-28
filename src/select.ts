@@ -58,6 +58,55 @@ export interface SelectOptions {
   errorText?: string
   /** Remote search: shown while the query is too short. Default `'Type at least N characters'`. */
   minQueryText?: (min: number) => string
+  /** Wrap from the last option to the first (and back) with the arrow keys. Default `false`. */
+  loop?: boolean
+  /**
+   * Local search matching: `'contains'` (default), `'startsWith'`, or a function
+   * `(option, query) => boolean` (`query` is the trimmed typed text). Ignored with `loadOptions`.
+   */
+  filter?: SelectFilter
+  /**
+   * Logs every `vs:*` event with its reason and source: `true` uses `console.debug`, a function
+   * receives `(type, detail)`. Default `false`.
+   */
+  debug?: boolean | ((type: string, detail: unknown) => void)
+}
+
+/** Local search matching (see the `filter` option). */
+export type SelectFilter =
+  | 'contains'
+  | 'startsWith'
+  | ((option: { value: string; label: string; option: HTMLOptionElement }, query: string) => boolean)
+
+/** What caused a change or an open/close. */
+export type SelectChangeReason =
+  | 'item-press'
+  | 'keyboard-select'
+  | 'tab'
+  | 'typeahead'
+  | 'clear-press'
+  | 'native'
+  | 'programmatic'
+  | 'trigger-press'
+  | 'keyboard'
+  | 'typing'
+  | 'escape-key'
+  | 'outside-press'
+  | 'focus-out'
+  | 'item-select'
+  | 'disabled'
+  | 'empty-query'
+  | 'destroy'
+
+/** The input that caused it. `agent` is set by `setValue(v, { source: 'agent' })`. */
+export type SelectChangeSource = 'keyboard' | 'mouse' | 'touch' | 'pen' | 'programmatic' | 'agent' | 'unknown'
+
+/** Options of `setValue()` and `clear()`. */
+export interface SelectSetOptions {
+  /** Don't dispatch any event. */
+  silent?: boolean
+  /** Reported as `source` in the events. Default `'programmatic'`. */
+  source?: 'programmatic' | 'agent'
 }
 
 /** An option returned by `loadOptions`. */
@@ -76,6 +125,39 @@ export interface SelectChangeDetail {
   option: HTMLOptionElement | null
   /** The option's `data-*` attributes (e.g. `data` from `loadOptions`), `{}` when empty. */
   data: Record<string, string>
+  /** Value before the change. */
+  previousValue: string
+  /** What caused the change. */
+  reason: SelectChangeReason
+  /** The input that caused it. */
+  source: SelectChangeSource
+}
+
+/** Detail of `vs:open` and `vs:close`. */
+export interface SelectOpenChangeDetail {
+  open: boolean
+  reason: SelectChangeReason
+  source: SelectChangeSource
+}
+
+/** Serializable state returned by `snapshot()` (for tools and agents). */
+export interface SelectSnapshot {
+  id: string
+  mode: SelectMode
+  name: string
+  value: string
+  label: string | null
+  open: boolean
+  disabled: boolean
+  required: boolean
+  invalid: boolean
+  loading: boolean
+  /** Text typed in the search input, `null` without search. */
+  query: string | null
+  /** The keyboard/hover active option while the list is open. */
+  highlighted: { value: string; label: string } | null
+  /** Every option except the placeholder and hidden ones, in order. */
+  options: Array<{ value: string; label: string; disabled: boolean; selected: boolean; group: string | null }>
 }
 
 export type SelectMode = 'custom' | 'base-select' | 'os'
@@ -93,9 +175,10 @@ export interface SelectElements {
 
 declare global {
   interface HTMLElementEventMap {
+    'vs:beforechange': CustomEvent<SelectChangeDetail>
     'vs:change': CustomEvent<SelectChangeDetail>
-    'vs:open': CustomEvent<null>
-    'vs:close': CustomEvent<null>
+    'vs:open': CustomEvent<SelectOpenChangeDetail>
+    'vs:close': CustomEvent<SelectOpenChangeDetail>
   }
 }
 
@@ -134,6 +217,31 @@ const DEFAULTS: Required<SelectOptions> = {
   loadingText: 'Loading…',
   errorText: 'Could not load results',
   minQueryText: (min) => `Type at least ${min} characters`,
+  loop: false,
+  filter: 'contains',
+  debug: false,
+}
+
+interface Context {
+  reason: SelectChangeReason
+  source: SelectChangeSource
+}
+
+const PROGRAMMATIC: Context = { reason: 'programmatic', source: 'programmatic' }
+
+/** The input behind an event: keyboard, the pointer type, or unknown. */
+const sourceOf = (event: Event | null): SelectChangeSource => {
+  if (!event) return 'programmatic'
+  if (event.type.startsWith('key')) return 'keyboard'
+  const pointerType = (event as PointerEvent).pointerType
+  if (pointerType === 'mouse' || pointerType === 'touch' || pointerType === 'pen') return pointerType
+  if (/^(click|mouse|pointer)/.test(event.type)) return 'mouse'
+  return 'unknown'
+}
+
+/** Sets or removes a boolean data attribute (`data-open`, `data-selected`...). */
+const flag = (el: Element | null | undefined, name: string, on: boolean): void => {
+  el?.toggleAttribute(`data-${name}`, on)
 }
 
 // ARIA attributes authored on the native <select> that must follow the visible control
@@ -241,6 +349,12 @@ export default class Select {
   private usePopover = false
   private ownsValidity = false
   private interceptedProps: Array<'value' | 'selectedIndex'> = []
+  /** Why the current change/open/close happens (set by the event handlers). */
+  private context: Context | null = null
+  /** Text of the placeholder option, shown by the select-only control when nothing is selected. */
+  private placeholderText = ''
+  /** Value rendered last, reported as `previousValue`. */
+  private renderedValue = ''
 
   /**
    * @param el - a <select> element or a CSS selector matching one
@@ -375,6 +489,14 @@ export default class Select {
     const { wrapper } = this.customSelect
     wrapper.id = `${this.id}-select`
     wrapper.classList.add('select')
+    wrapper.dataset.slot = 'root'
+    wrapper.dataset.mode = this.mode
+    if (this.mode === 'custom') {
+      this.originalSelect.dataset.slot = 'native'
+      flag(wrapper, 'closed', true)
+    } else {
+      this.originalSelect.dataset.slot = 'trigger'
+    }
     this.wrap(this.originalSelect, wrapper)
   }
 
@@ -385,6 +507,8 @@ export default class Select {
 
     combobox.id = `${this.id}-combobox`
     combobox.classList.add('select-styled')
+    combobox.dataset.slot = search ? 'input' : 'trigger'
+    flag(combobox, 'closed', true)
     combobox.setAttribute('role', 'combobox')
     combobox.setAttribute('aria-controls', listboxId)
     combobox.setAttribute('aria-expanded', 'false')
@@ -434,6 +558,7 @@ export default class Select {
     const listbox = document.createElement('ul')
     listbox.id = `${this.id}-listbox`
     listbox.classList.add('select-options')
+    listbox.dataset.slot = 'list'
     listbox.setAttribute('role', 'listbox')
     listbox.tabIndex = -1
     const ariaLabel = this.originalSelect.getAttribute('aria-label')
@@ -449,6 +574,7 @@ export default class Select {
     if (this.options.search) {
       const status = document.createElement('div')
       status.classList.add('select-status')
+      status.dataset.slot = 'status'
       status.setAttribute('role', 'status')
       status.setAttribute('aria-live', 'polite')
       this.insertAfter(status, listbox)
@@ -473,7 +599,9 @@ export default class Select {
         group.setAttribute('role', 'group')
         group.setAttribute('aria-labelledby', groupLabelId)
         group.classList.add('select-group')
+        group.dataset.slot = 'group'
         groupLabel.id = groupLabelId
+        groupLabel.dataset.slot = 'group-label'
         groupLabel.setAttribute('role', 'presentation')
         groupLabel.classList.add('select-group-label')
         groupLabel.textContent = optgroup.label
@@ -491,6 +619,7 @@ export default class Select {
     if (this.options.search) {
       const empty = document.createElement('li')
       empty.classList.add('select-empty')
+      empty.dataset.slot = 'empty'
       empty.setAttribute('role', 'presentation')
       empty.textContent = this.options.noResultsText
       empty.hidden = true
@@ -502,12 +631,8 @@ export default class Select {
     this.listbox.replaceChildren(fragment)
     this.customSelect.optionsItems = this.listbox.querySelectorAll<HTMLLIElement>('[role="option"]')
 
-    const placeholderText = this.placeholder ? optionLabel(this.placeholder) : ''
-    if (this.options.search) {
-      this.input.placeholder = placeholderText
-    } else {
-      this.customSelect.el.dataset.placeholder = placeholderText
-    }
+    this.placeholderText = this.placeholder ? optionLabel(this.placeholder) : ''
+    if (this.options.search) this.input.placeholder = this.placeholderText
   }
 
   private renderOption(option: HTMLOptionElement, parent: Node, groupDisabled: boolean): void {
@@ -521,8 +646,12 @@ export default class Select {
     li.setAttribute('aria-selected', 'false')
     li.dataset.value = option.value
     li.dataset.index = String(index)
+    li.dataset.slot = 'item'
     li.textContent = label
-    if (disabled) li.setAttribute('aria-disabled', 'true')
+    if (disabled) {
+      li.setAttribute('aria-disabled', 'true')
+      flag(li, 'disabled', true)
+    }
     if (option.hidden) li.hidden = true
 
     parent.appendChild(li)
@@ -568,6 +697,7 @@ export default class Select {
     const button = document.createElement('button')
     button.type = 'button'
     button.classList.add('select-clear')
+    button.dataset.slot = 'clear'
     button.setAttribute('aria-label', this.options.clearLabel)
     button.hidden = true
     this.customSelect.wrapper.classList.add('is-clearable')
@@ -613,8 +743,15 @@ export default class Select {
 
     this.listen(select, 'change', () => {
       if (this.syncing) return
+      // the browser already applied it: reported, but not cancellable
+      const previousValue = this.renderedValue
       this.renderNative()
-      this.dispatch('vs:change', this.changeDetail())
+      this.dispatch('vs:change', {
+        ...this.changeDetail(),
+        previousValue,
+        reason: 'native',
+        source: 'unknown',
+      })
     })
 
     this.renderNative()
@@ -626,9 +763,41 @@ export default class Select {
     const option = select.options[select.selectedIndex]
     const hasValue = !!option && option !== this.placeholder
     this.selectedLabel = hasValue && option ? optionLabel(option) : null
+    this.renderedValue = select.value
     this.customSelect.wrapper.classList.toggle('has-value', hasValue)
+    flag(this.customSelect.wrapper, 'placeholder', !hasValue)
+    flag(select, 'placeholder', !hasValue)
     if (this.clearButton) this.clearButton.hidden = !hasValue
     this.updateValidity()
+  }
+
+  // ---------------------------------------------------------------------------
+  // Change context (reason / source of what happens next)
+  // ---------------------------------------------------------------------------
+
+  /** Runs `fn` with a reason and the source of `event` (or an explicit source). */
+  private withContext<T>(
+    reason: SelectChangeReason,
+    from: Event | SelectChangeSource | null,
+    fn: () => T
+  ): T {
+    const previous = this.context
+    const source = typeof from === 'string' ? from : sourceOf(from)
+    this.context = { reason, source }
+    try {
+      return fn()
+    } finally {
+      this.context = previous
+    }
+  }
+
+  /** Same source as the current interaction, another reason (e.g. close after a pick). */
+  private as<T>(reason: SelectChangeReason, fn: () => T): T {
+    return this.withContext(reason, this.context?.source ?? 'programmatic', fn)
+  }
+
+  private get currentContext(): Context {
+    return this.context ?? PROGRAMMATIC
   }
 
   // ---------------------------------------------------------------------------
@@ -651,9 +820,11 @@ export default class Select {
     const { wrapper } = this.customSelect
 
     if (this.clearButton) {
-      this.listen(this.clearButton, 'click', () => {
-        this.close()
-        this.clear()
+      this.listen(this.clearButton, 'click', (e) => {
+        this.withContext('clear-press', e, () => {
+          this.close()
+          this.clear()
+        })
         this.focus()
       })
     }
@@ -671,7 +842,7 @@ export default class Select {
         if (!this.isOpen) return
         const path = typeof e.composedPath === 'function' ? e.composedPath() : []
         const inside = path.length ? path.includes(wrapper) : wrapper.contains(e.target as Node)
-        if (!inside) this.close()
+        if (!inside) this.withContext('outside-press', e, () => this.close())
       },
       focusin: () => {
         if (!wrapper.isConnected) this.destroy()
@@ -687,6 +858,7 @@ export default class Select {
     this.listen(select, 'invalid', () => {
       if (this.mode === 'custom') this.customSelect.el.setAttribute('aria-invalid', 'true')
       wrapper.classList.add('is-invalid')
+      flag(wrapper, 'invalid', true)
       if (this.mode === 'custom') this.focus()
     })
 
@@ -718,12 +890,12 @@ export default class Select {
     const { el, wrapper } = this.customSelect
     const listbox = this.listbox
 
-    this.listen(el, 'click', () => {
+    this.listen(el, 'click', (e) => {
       if (this.isDisabled()) return
       if (this.options.search && this.isOpen) return // keep typing
-      this.toggle()
+      this.withContext('trigger-press', e, () => this.toggle())
     })
-    this.listen(el, 'keydown', (e) => this.onKeydown(e))
+    this.listen(el, 'keydown', (e) => this.withContext('keyboard', e, () => this.onKeydown(e)))
 
     if (this.options.search) {
       this.listen(el, 'input', () => {
@@ -732,10 +904,10 @@ export default class Select {
           clearTimeout(this.searchTimer)
           this.searchTimer = setTimeout(() => {
             this.searchTimer = undefined
-            this.onSearchInput()
+            this.withContext('typing', 'keyboard', () => this.onSearchInput())
           }, delay)
         } else {
-          this.onSearchInput()
+          this.withContext('typing', 'keyboard', () => this.onSearchInput())
         }
       })
     }
@@ -758,8 +930,10 @@ export default class Select {
       if (!li) return
       const index = Number(li.dataset.index)
       if (this.items[index]?.disabled) return
-      this.selectIndex(index)
-      this.close()
+      this.withContext('item-press', e, () => {
+        this.selectIndex(index)
+        this.as('item-select', () => this.close())
+      })
       this.focus()
     })
     this.listen(listbox, 'mousemove', (e) => {
@@ -773,7 +947,8 @@ export default class Select {
 
     // Close when focus leaves the widget.
     this.listen(wrapper, 'focusout', (e) => {
-      if (!wrapper.contains(e.relatedTarget as Node | null)) this.close()
+      if (!wrapper.contains(e.relatedTarget as Node | null))
+        this.withContext('focus-out', e, () => this.close())
     })
 
     // Clicking the <label> should focus the custom control, not the hidden select.
@@ -798,7 +973,7 @@ export default class Select {
     if (this.searchTimer === undefined) return
     clearTimeout(this.searchTimer)
     this.searchTimer = undefined
-    this.onSearchInput()
+    this.as('typing', () => this.onSearchInput())
   }
 
   /** Drops a debounced search (the list is closing: it must not reopen). */
@@ -864,15 +1039,15 @@ export default class Select {
     switch (key) {
       case 'ArrowDown':
         e.preventDefault()
-        this.setActive(this.nextEnabled(this.activeIndex, 1))
+        this.setActive(this.step(1))
         return
       case 'ArrowUp':
         e.preventDefault()
         if (altKey) {
-          this.commitActive()
-          this.close()
+          this.as('keyboard-select', () => this.commitActive())
+          this.as('item-select', () => this.close())
         } else {
-          this.setActive(this.nextEnabled(this.activeIndex, -1))
+          this.setActive(this.step(-1))
         }
         return
       case 'PageDown':
@@ -891,22 +1066,22 @@ export default class Select {
         return
       case 'Enter':
         e.preventDefault()
-        this.commitActive()
-        this.close()
+        this.as('keyboard-select', () => this.commitActive())
+        this.as('item-select', () => this.close())
         return
       case ' ':
         if (search) return
         e.preventDefault()
-        this.commitActive()
-        this.close()
+        this.as('keyboard-select', () => this.commitActive())
+        this.as('item-select', () => this.close())
         return
       case 'Escape':
         e.preventDefault()
-        this.close()
+        this.as('escape-key', () => this.close())
         return
       case 'Tab':
-        this.commitActive()
-        this.close()
+        this.as('tab', () => this.commitActive())
+        this.as('tab', () => this.close())
         return
       default:
         if (!search && isPrintableKey(e)) {
@@ -929,7 +1104,7 @@ export default class Select {
 
     if (!query) {
       this.setBusy(false)
-      this.close()
+      this.as('empty-query', () => this.close())
       return
     }
     if (query.length < this.options.minQueryLength) {
@@ -969,6 +1144,7 @@ export default class Select {
   private setBusy(busy: boolean): void {
     this.listbox.setAttribute('aria-busy', String(busy))
     this.customSelect.wrapper.classList.toggle('is-loading', busy)
+    flag(this.customSelect.wrapper, 'loading', busy)
   }
 
   /** Shows a status line in the list (and announces it), opening the list if needed. */
@@ -1037,12 +1213,13 @@ export default class Select {
       void this.loadRemote()
       return
     }
-    const query = normalize(this.input.value)
+    const raw = this.input.value.trim()
+    const query = normalize(raw)
     let firstMatch = -1
     let count = 0
 
     this.items.forEach((item, index) => {
-      const match = !item.hidden && (!query || item.normalized.includes(query))
+      const match = !item.hidden && (!query || this.matches(item, query, raw))
       if (item.li.hidden === match) item.li.hidden = !match // avoid needless DOM writes
       if (match) {
         count++
@@ -1060,6 +1237,14 @@ export default class Select {
 
     if (!this.isOpen) this.open()
     this.setActive(firstMatch)
+  }
+
+  /** Applies the `filter` option to one item (`query` normalized, `raw` as typed). */
+  private matches(item: Item, query: string, raw: string): boolean {
+    const { filter } = this.options
+    if (typeof filter === 'function')
+      return filter({ value: item.value, label: item.label, option: item.option }, raw)
+    return filter === 'startsWith' ? item.normalized.startsWith(query) : item.normalized.includes(query)
   }
 
   private typeahead(char: string, { select = false }: { select?: boolean } = {}): void {
@@ -1083,7 +1268,7 @@ export default class Select {
       const item = this.items[index]
       if (item && !item.disabled && !item.hidden && item.normalized.startsWith(term)) {
         this.setActive(index)
-        if (select) this.selectIndex(index)
+        if (select) this.as('typeahead', () => this.selectIndex(index))
         return
       }
     }
@@ -1125,9 +1310,19 @@ export default class Select {
     return target
   }
 
+  /** Arrow-key move: next/previous enabled option, wrapping around with `loop`. */
+  private step(direction: 1 | -1): number {
+    const next = this.nextEnabled(this.activeIndex, direction)
+    if (next !== this.activeIndex || !this.options.loop || this.activeIndex === -1) return next
+    return direction > 0 ? this.firstEnabled() : this.lastEnabled()
+  }
+
   private setActive(index: number, { scroll = true }: { scroll?: boolean } = {}): void {
     const prev = this.items[this.activeIndex]
-    if (prev) prev.li.classList.remove('is-active')
+    if (prev) {
+      prev.li.classList.remove('is-active')
+      flag(prev.li, 'highlighted', false)
+    }
 
     this.activeIndex = index
     const item = this.items[index]
@@ -1139,6 +1334,7 @@ export default class Select {
     }
 
     item.li.classList.add('is-active')
+    flag(item.li, 'highlighted', true)
     if (this.isOpen) combobox.setAttribute('aria-activedescendant', item.li.id)
     if (scroll && this.isOpen && typeof item.li.scrollIntoView === 'function') {
       item.li.scrollIntoView({ block: 'nearest' })
@@ -1181,15 +1377,20 @@ export default class Select {
       return
     }
     if (this.isOpen) return
+    const context = this.currentContext
     this.openState = true
     this.customSelect.wrapper.classList.add('active')
     this.customSelect.el.setAttribute('aria-expanded', 'true')
+    this.setOpenAttributes(true)
 
     if (this.usePopover) {
       if (!this.listbox.matches(':popover-open')) this.listbox.showPopover()
     } else {
       this.updatePlacement()
     }
+    this.customSelect.wrapper.dataset.side = this.customSelect.wrapper.classList.contains('is-flipped')
+      ? 'top'
+      : 'bottom'
 
     const selectedIndex = this.items.findIndex((item) => item.option.selected)
     this.setActive(this.isNavigable(selectedIndex) ? selectedIndex : this.activeIndex)
@@ -1201,12 +1402,15 @@ export default class Select {
         this.input.value.trim().length < min ? this.options.minQueryText(min) : this.options.noResultsText
       this.emptyEl.hidden = false
     }
-    this.dispatch('vs:open')
+    this.dispatch('vs:open', { open: true, ...context })
   }
 
   close(): void {
     if (this.mode !== 'custom' || !this.isOpen) return
+    const context = this.currentContext
     this.openState = false
+    this.setOpenAttributes(false)
+    delete this.customSelect.wrapper.dataset.side
     this.customSelect.wrapper.classList.remove('active', 'is-flipped')
     this.customSelect.el.setAttribute('aria-expanded', 'false')
     this.customSelect.el.removeAttribute('aria-activedescendant')
@@ -1219,7 +1423,14 @@ export default class Select {
       this.resetFilter()
       this.restoreSearchText()
     }
-    this.dispatch('vs:close')
+    this.dispatch('vs:close', { open: false, ...context })
+  }
+
+  private setOpenAttributes(open: boolean): void {
+    for (const el of [this.customSelect.wrapper, this.customSelect.el]) {
+      flag(el, 'open', open)
+      flag(el, 'closed', !open)
+    }
   }
 
   toggle(): void {
@@ -1250,13 +1461,16 @@ export default class Select {
   /**
    * Selects the option with the given value (`''` or the placeholder value clears).
    * @param opts.silent - don't dispatch events
-   * @returns whether an option matched
+   * @param opts.source - reported in the events (`'agent'` for changes made by an agent)
+   * @returns whether an option matched (`false` too when `vs:beforechange` was cancelled)
    */
-  setValue(value: string, { silent = false }: { silent?: boolean } = {}): boolean {
-    const wanted = String(value)
+  setValue(value: string, { silent = false, source = 'programmatic' }: SelectSetOptions = {}): boolean {
+    return this.withContext('programmatic', source, () => this.applyValue(String(value), silent))
+  }
+
+  private applyValue(wanted: string, silent: boolean): boolean {
     if (this.placeholder && this.placeholder.value === wanted) {
-      this.clear({ silent })
-      return true
+      return this.applyClear(silent)
     }
 
     if (this.mode !== 'custom') {
@@ -1269,26 +1483,38 @@ export default class Select {
       )
       if (!option) return false
       const changed = !option.selected
+      if (changed && !silent && !this.beforeChange(option)) return false
+      const previousValue = this.renderedValue
       option.selected = true
       this.renderNative()
-      if (changed && !silent) this.emitChange()
+      if (changed && !silent) this.emitChange(previousValue)
       return true
     }
 
     const index = this.items.findIndex((item) => item.value === wanted && !item.disabled)
     if (index === -1) return false
-    this.selectIndex(index, { silent })
-    return true
+    return this.selectIndex(index, { silent })
   }
 
   /**
    * Resets the selection to the placeholder option (or to no selection when the
    * select has no placeholder).
    * @param opts.silent - don't dispatch events
+   * @param opts.source - reported in the events (`'agent'` for changes made by an agent)
    */
-  clear({ silent = false }: { silent?: boolean } = {}): void {
+  clear({ silent = false, source }: SelectSetOptions = {}): void {
+    // the clear button sets its own context ('clear-press'); calls from code are programmatic
+    if (this.context && !source) this.applyClear(silent)
+    else this.withContext('programmatic', source ?? 'programmatic', () => this.applyClear(silent))
+  }
+
+  private applyClear(silent: boolean): boolean {
     const select = this.originalSelect
     const before = select.selectedIndex
+    const target = this.placeholder
+    const changes = target ? !target.selected : before !== -1
+    if (changes && !silent && !this.beforeChange(target)) return false
+    const previousValue = this.renderedValue
     if (this.placeholder) this.placeholder.selected = true
     else select.selectedIndex = -1
 
@@ -1298,7 +1524,8 @@ export default class Select {
     } else {
       this.renderNative()
     }
-    if (!silent && select.selectedIndex !== before) this.emitChange()
+    if (!silent && select.selectedIndex !== before) this.emitChange(previousValue)
+    return true
   }
 
   /** Re-reads the native <select> (call after changing options without DOM mutations). */
@@ -1322,7 +1549,7 @@ export default class Select {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
-    this.close()
+    this.withContext('destroy', null, () => this.close())
     this.abort.abort()
     detachFromDocument(this.originalSelect.ownerDocument, this)
     this.observer?.disconnect()
@@ -1336,6 +1563,8 @@ export default class Select {
     select.classList.remove('select-hidden', 'select-native')
     select.removeAttribute('tabindex')
     select.removeAttribute('aria-hidden')
+    delete select.dataset.slot
+    select.removeAttribute('data-placeholder')
     // back to the prototype accessors
     for (const prop of this.interceptedProps) Reflect.deleteProperty(select, prop)
     if (this.ownsValidity) select.setCustomValidity('')
@@ -1350,18 +1579,23 @@ export default class Select {
   // State sync
   // ---------------------------------------------------------------------------
 
-  private selectIndex(index: number, { silent = false }: { silent?: boolean } = {}): void {
+  /** @returns false when nothing was selected (disabled, or cancelled by `vs:beforechange`) */
+  private selectIndex(index: number, { silent = false }: { silent?: boolean } = {}): boolean {
     const item = this.items[index]
-    if (!item || item.disabled) return
+    if (!item || item.disabled) return false
 
     const changed = !item.option.selected
+    if (changed && !silent && !this.beforeChange(item.option)) return false
+    const previousValue = this.renderedValue
     item.option.selected = true
     this.render(index)
 
     this.customSelect.el.removeAttribute('aria-invalid')
     this.customSelect.wrapper.classList.remove('is-invalid')
+    flag(this.customSelect.wrapper, 'invalid', false)
 
-    if (changed && !silent) this.emitChange()
+    if (changed && !silent) this.emitChange(previousValue)
+    return true
   }
 
   private syncFromNative(): void {
@@ -1377,12 +1611,14 @@ export default class Select {
   private syncDisabled(): void {
     const disabled = this.isDisabled()
     this.customSelect.wrapper.classList.toggle('is-disabled', disabled)
+    flag(this.customSelect.wrapper, 'disabled', disabled)
     if (this.clearButton) this.clearButton.disabled = disabled
     if (this.mode !== 'custom') return
 
     const { el } = this.customSelect
+    flag(el, 'disabled', disabled)
     if (disabled) {
-      this.close()
+      this.as('disabled', () => this.close())
       el.setAttribute('aria-disabled', 'true')
       if (this.options.search) this.input.disabled = true
       else el.tabIndex = -1
@@ -1397,11 +1633,20 @@ export default class Select {
   private render(index: number): void {
     const item = this.items[index]
     const prev = this.items.find((it) => it.li.getAttribute('aria-selected') === 'true')
-    if (prev && prev !== item) prev.li.setAttribute('aria-selected', 'false')
-    if (item) item.li.setAttribute('aria-selected', 'true')
+    if (prev && prev !== item) {
+      prev.li.setAttribute('aria-selected', 'false')
+      flag(prev.li, 'selected', false)
+    }
+    if (item) {
+      item.li.setAttribute('aria-selected', 'true')
+      flag(item.li, 'selected', true)
+    }
 
     this.selectedLabel = item ? item.label : null
+    this.renderedValue = this.originalSelect.value
     this.customSelect.wrapper.classList.toggle('has-value', !!item)
+    flag(this.customSelect.wrapper, 'placeholder', !item)
+    flag(this.customSelect.el, 'placeholder', !item)
     if (this.clearButton) this.clearButton.hidden = !item
 
     if (this.options.search) {
@@ -1410,7 +1655,7 @@ export default class Select {
       if (!this.isOpen) this.restoreSearchText()
     } else {
       const { el } = this.customSelect
-      el.textContent = item ? item.label : (el.dataset.placeholder ?? '')
+      el.textContent = item ? item.label : this.placeholderText
       el.classList.toggle('is-placeholder', !item)
     }
 
@@ -1477,13 +1722,19 @@ export default class Select {
     }, ANNOUNCE_DELAY)
   }
 
-  private changeDetail(): SelectChangeDetail {
+  private changeDetail(): Pick<SelectChangeDetail, 'value' | 'label' | 'option' | 'data'> {
     const select = this.originalSelect
-    const option = select.options[select.selectedIndex] ?? null
+    return { ...this.detailFor(select.options[select.selectedIndex] ?? null), value: select.value }
+  }
+
+  /** Details of the option `option` (or of the placeholder/no selection for `null`). */
+  private detailFor(
+    option: HTMLOptionElement | null
+  ): Pick<SelectChangeDetail, 'value' | 'label' | 'option' | 'data'> {
     if (!option || option === this.placeholder)
-      return { value: select.value, label: '', option: null, data: {} }
+      return { value: option ? option.value : '', label: '', option: null, data: {} }
     return {
-      value: select.value,
+      value: option.value,
       label: optionLabel(option),
       option,
       data: { ...option.dataset } as Record<string, string>,
@@ -1491,11 +1742,24 @@ export default class Select {
   }
 
   /**
+   * Dispatches the cancelable `vs:beforechange` for a change to `option`.
+   * @returns false when a listener called `preventDefault()`
+   */
+  private beforeChange(option: HTMLOptionElement | null): boolean {
+    const detail: SelectChangeDetail = {
+      ...this.detailFor(option),
+      previousValue: this.renderedValue,
+      ...this.currentContext,
+    }
+    return this.dispatch('vs:beforechange', detail, { cancelable: true })
+  }
+
+  /**
    * Programmatic or custom-UI selection: dispatch what a user change on a native
    * <select> would (`input`, `change`), plus `vs:change` with details.
    */
-  private emitChange(): void {
-    const detail = this.changeDetail()
+  private emitChange(previousValue: string): void {
+    const detail: SelectChangeDetail = { ...this.changeDetail(), previousValue, ...this.currentContext }
     this.syncing = true
     try {
       this.originalSelect.dispatchEvent(new Event('input', { bubbles: true }))
@@ -1506,11 +1770,51 @@ export default class Select {
     this.dispatch('vs:change', detail)
   }
 
+  /** @returns false when the (cancelable) event was cancelled */
   private dispatch(
-    type: 'vs:change' | 'vs:open' | 'vs:close',
-    detail: SelectChangeDetail | null = null
-  ): void {
-    this.originalSelect.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }))
+    type: 'vs:beforechange' | 'vs:change' | 'vs:open' | 'vs:close',
+    detail: SelectChangeDetail | SelectOpenChangeDetail,
+    { cancelable = false }: { cancelable?: boolean } = {}
+  ): boolean {
+    const { debug } = this.options
+    if (typeof debug === 'function') debug(type, detail)
+    else if (debug && typeof console !== 'undefined')
+      console.debug(`[vanilla-select #${this.id}]`, type, detail)
+    return this.originalSelect.dispatchEvent(new CustomEvent(type, { bubbles: true, cancelable, detail }))
+  }
+
+  /** Serializable state of the widget, for tools and agents (no DOM references). */
+  snapshot(): SelectSnapshot {
+    const select = this.originalSelect
+    const active = this.isOpen ? this.items[this.activeIndex] : undefined
+    const options: SelectSnapshot['options'] = []
+    for (const option of Array.from(select.options)) {
+      if (option === this.placeholder || option.hidden) continue
+      const group =
+        option.parentElement?.tagName === 'OPTGROUP' ? (option.parentElement as HTMLOptGroupElement) : null
+      options.push({
+        value: option.value,
+        label: optionLabel(option),
+        disabled: option.disabled || !!group?.disabled,
+        selected: option.selected,
+        group: group ? group.label : null,
+      })
+    }
+    return {
+      id: this.id,
+      mode: this.mode,
+      name: select.name,
+      value: select.value,
+      label: this.selected,
+      open: this.isOpen,
+      disabled: select.disabled,
+      required: select.required,
+      invalid: typeof select.checkValidity === 'function' ? !select.validity.valid : false,
+      loading: this.loadController !== null,
+      query: this.mode === 'custom' && this.options.search ? this.input.value : null,
+      highlighted: active ? { value: active.value, label: active.label } : null,
+      options,
+    }
   }
 
   // ---------------------------------------------------------------------------

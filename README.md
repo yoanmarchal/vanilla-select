@@ -58,6 +58,9 @@ visible control (and kept in sync), so help text and error messages reach screen
 | `loadingText`     | `'Loading…'`                           | Remote search: shown and announced while waiting                                                            |
 | `errorText`       | `'Could not load results'`             | Remote search: shown and announced when `loadOptions` fails                                                 |
 | `minQueryText`    | `n => 'Type at least n characters'`    | Remote search: shown while the query is too short                                                           |
+| `loop`            | `false`                                | Arrow keys wrap from the last option to the first and back                                                  |
+| `filter`          | `'contains'`                           | Local search matching: `'contains'`, `'startsWith'` or `(option, query) => boolean`                         |
+| `debug`           | `false`                                | Log every `vs:*` event with its reason: `true` (console) or `(type, detail) => void`                        |
 
 Translate the texts by passing your own, e.g. in French:
 
@@ -159,31 +162,39 @@ are progressive enhancements with fallbacks.
 
 All events are dispatched on the native `<select>` and bubble.
 
-| Event       | When                                                 | `event.detail`                                          |
-| ----------- | ---------------------------------------------------- | ------------------------------------------------------- |
-| `input`     | the user (or `setValue` / `clear`) changes the value | none                                                    |
-| `change`    | same                                                 | `{ value, label, option }` in custom mode               |
-| `vs:change` | same, in every mode                                  | `{ value, label, option }`, `option: null` when cleared |
-| `vs:open`   | the list opens (custom mode)                         | `null`                                                  |
-| `vs:close`  | the list closes (custom mode)                        | `null`                                                  |
+| Event             | When                                                 | `event.detail`                                                       |
+| ----------------- | ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `vs:beforechange` | before any change; `preventDefault()` cancels it     | next `{ value, label, option, data, previousValue, reason, source }` |
+| `input`           | the user (or `setValue` / `clear`) changes the value | none                                                                 |
+| `change`          | same                                                 | same as `vs:change` in custom mode                                   |
+| `vs:change`       | same, in every mode                                  | `{ value, label, option, data, previousValue, reason, source }`      |
+| `vs:open`         | the list opens (custom mode)                         | `{ open, reason, source }`                                           |
+| `vs:close`        | the list closes (custom mode)                        | `{ open, reason, source }`                                           |
+
+`reason` says what caused it (`item-press`, `keyboard-select`, `typeahead`, `clear-press`,
+`escape-key`, `outside-press`, `programmatic`…) and `source` the input (`keyboard`, `mouse`,
+`touch`, `pen`, `programmatic`, `agent`). Every part has a `data-slot` and the state is exposed as
+`data-*` attributes (`data-open`, `data-highlighted`, `data-selected`, `data-disabled`,
+`data-placeholder`…), see the documentation.
 
 ```js
-select.addEventListener('vs:change', (e) => console.log(e.detail.value, e.detail.label))
+select.addEventListener('vs:change', (e) => console.log(e.detail.value, e.detail.reason, e.detail.source))
 ```
 
 ### API
 
-| Member                            | Description                                                                                                                         |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `value` (get/set)                 | Current value                                                                                                                       |
-| `setValue(value, { silent })`     | Select by value (`''` selects the placeholder); `silent` skips events                                                               |
-| `clear({ silent })`               | Reset to the placeholder                                                                                                            |
-| `open()` / `close()` / `toggle()` | Control the list                                                                                                                    |
-| `focus()`                         | Focus the visible control                                                                                                           |
-| `refresh()`                       | Re-read the native options (usually automatic)                                                                                      |
-| `destroy()`                       | Remove the custom UI, restore the native select (runs automatically on the next interaction if the widget was removed from the DOM) |
-| `Select.getInstance(el)`          | Get the instance attached to a select                                                                                               |
-| `mode`                            | `'custom'`, `'base-select'` or `'os'`                                                                                               |
+| Member                                | Description                                                                                                                         |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `value` (get/set)                     | Current value                                                                                                                       |
+| `setValue(value, { silent, source })` | Select by value (`''` selects the placeholder); `silent` skips events; `source: 'agent'` tags the events                            |
+| `clear({ silent, source })`           | Reset to the placeholder                                                                                                            |
+| `snapshot()`                          | Serializable state (value, label, open, options, highlighted…) for tools and agents                                                 |
+| `open()` / `close()` / `toggle()`     | Control the list                                                                                                                    |
+| `focus()`                             | Focus the visible control                                                                                                           |
+| `refresh()`                           | Re-read the native options (usually automatic)                                                                                      |
+| `destroy()`                           | Remove the custom UI, restore the native select (runs automatically on the next interaction if the widget was removed from the DOM) |
+| `Select.getInstance(el)`              | Get the instance attached to a select                                                                                               |
+| `mode`                                | `'custom'`, `'base-select'` or `'os'`                                                                                               |
 
 ### Accessibility
 
@@ -208,15 +219,16 @@ The source is TypeScript (`src/select.ts`), built with [tsdown](https://tsdown.d
 - source maps for every JS file
 - `dist/select.min.css`: stylesheet (`@yoanmarchal/vanilla-select/style.css`)
 
-| Command           | What it does                                                                                                                                 |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`        | Serve the demo (`index.html`), recompile the Sass and rebuild the JS on change                                                               |
-| `pnpm test`       | Build, then unit tests (jsdom, run on the `.ts` source) and package entry point checks (Node >= 22.18)                                       |
-| `pnpm test:e2e`   | Browser tests with Playwright on the minified build: axe, keyboard, forced colors, popover, perf                                             |
-| `pnpm typecheck`  | `tsc` on the source (strict, `isolatedDeclarations`, `erasableSyntaxOnly`)                                                                   |
-| `pnpm test:types` | Type-check `test/types` against the generated declarations                                                                                   |
-| `pnpm lint`       | [oxlint](https://oxc.rs/docs/guide/usage/linter.html) + [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) check (`pnpm format` to fix) |
-| `pnpm ci:local`   | Run the GitHub Actions workflow locally with [act](https://github.com/nektos/act) (Docker required)                                          |
+| Command            | What it does                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`         | Serve the demo (`index.html`), recompile the Sass and rebuild the JS on change                                                               |
+| `pnpm test`        | Build, then unit tests (jsdom, run on the `.ts` source) and package entry point checks (Node >= 22.18)                                       |
+| `pnpm test:e2e`    | Browser tests with Playwright on the minified build: axe, keyboard, forced colors, popover, perf                                             |
+| `pnpm typecheck`   | `tsc` on the source (strict, `isolatedDeclarations`, `erasableSyntaxOnly`)                                                                   |
+| `pnpm test:types`  | Type-check `test/types` against the generated declarations                                                                                   |
+| `pnpm lint`        | [oxlint](https://oxc.rs/docs/guide/usage/linter.html) + [oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) check (`pnpm format` to fix) |
+| `pnpm ci:local`    | Run the GitHub Actions workflow locally with [act](https://github.com/nektos/act) (Docker required)                                          |
+| `pnpm deploy:docs` | Build and publish the documentation site to the `gh-pages` branch (run on a clean `main`; `--dry-run` to commit without pushing)             |
 
 Browser tests need Playwright browsers (`pnpm exec playwright install`), or run the Chromium
 project on an installed browser: `PW_CHANNEL=chrome pnpm test:e2e --project=chromium`.

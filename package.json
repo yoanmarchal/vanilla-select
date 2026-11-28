@@ -45,7 +45,7 @@
   "files": [
     "dist"
   ],
-  "packageManager": "pnpm@11.17.0",
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "watch:sass": "onchange -i \"scss/**/*.scss\" -- npm run build:sass:live ",
     "build:sass:live": "sass --load-path scss scss/select.scss css/select.css",
@@ -69,16 +69,16 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
-    "autoprefixer": "10.4.19",
-    "browser-sync": "3.0.2",
-    "cssnano": "7.0.1",
+    "autoprefixer": "10.7.0",
+    "browser-sync": "3.0.4",
+    "cssnano": "9.9.0",
     "jsdom": "^31.0.1",
     "npm-run-all2": "^6.0.0",
     "onchange": "7.1.0",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
-    "postcss": "8.4.38",
-    "postcss-cli": "11.0.0",
+    "postcss": "8.5.34",
+    "postcss-cli": "11.0.1",
     "sass": "^1.75.0",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2"

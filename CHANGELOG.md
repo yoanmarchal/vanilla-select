@@ -13,6 +13,9 @@
   select; `clear()` deselects everything.
 - Change details: `values`, `labels` and `previousValues` (in every mode), reason
   `chip-remove`. `snapshot()` has `values` and `multiple`.
+- French documentation (`fr/index.html`) with a language switch on both pages: every section,
+  anchor and demo of the English page, and the demos use French component texts. The docs
+  tests (completeness, demos, axe) run on both languages.
 - Options `maxSelected`, `selectedText`, `removeLabel`, `selectedListLabel`.
 
 ## 2.2.0

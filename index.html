@@ -8,6 +8,8 @@
       name="description"
       content="Accessible, dependency-free enhancement of the native select: usage, options, events, API, theming and examples."
     />
+    <link rel="alternate" hreflang="en" href="index.html" />
+    <link rel="alternate" hreflang="fr" href="fr/index.html" />
     <link rel="stylesheet" href="css/select.css" />
     <link rel="stylesheet" href="docs/docs.css" />
   </head>
@@ -17,6 +19,10 @@
       <aside class="sidebar">
         <a class="brand" href="#top">Vanilla Select</a>
         <span class="version">@yoanmarchal/vanilla-select</span>
+        <nav class="lang-switch" aria-label="Language">
+          <a href="index.html" aria-current="page">English</a>
+          <a href="fr/index.html" hreflang="fr" lang="fr">Français</a>
+        </nav>
         <div class="theme-switch" role="group" aria-label="Page theme">
           <button type="button" data-theme="system" aria-pressed="true">System</button>
           <button type="button" data-theme="light" aria-pressed="false">Light</button>
@@ -1665,8 +1671,9 @@ new Select('#country')</code></pre>
           </dl>
           <ul>
             <li>
-              Throws a <code>TypeError</code> when the element is missing, is not a
-              <code>&lt;select&gt;</code>, or is <code>multiple</code>.
+              Throws a <code>TypeError</code> when the element is missing or is not a
+              <code>&lt;select&gt;</code>. A <code>&lt;select multiple&gt;</code> is supported (see
+              <a href="#multiple">Multiple selection</a>).
             </li>
             <li>
               Initialising the same select twice returns the <strong>existing</strong> instance (the new
@@ -2405,11 +2412,15 @@ new Select('#country')</code></pre>
           <span class="lang">html</span>
           <pre><code>&lt;div class="select" id="{id}-select"&gt;                 &lt;!-- + state classes --&gt;
   &lt;select class="select-hidden" tabindex="-1" aria-hidden="true"&gt;…&lt;/select&gt;
+  &lt;ul class="select-chips" aria-label="Selected"&gt;                     &lt;!-- multiple --&gt;
+    &lt;li class="select-chip" data-value="…"&gt;&lt;span class="select-chip-label"&gt;…&lt;/span&gt;
+      &lt;button class="select-chip-remove" type="button" aria-label="Remove …"&gt;&lt;/button&gt;&lt;/li&gt;
+  &lt;/ul&gt;
   &lt;div class="select-styled" role="combobox" id="{id}-combobox" tabindex="0"
        aria-expanded="false" aria-controls="{id}-listbox"&gt;Label&lt;/div&gt;
        &lt;!-- search mode: &lt;input class="select-styled" role="combobox" aria-autocomplete="list"&gt; --&gt;
   &lt;button class="select-clear" type="button" aria-label="Clear selection"&gt;&lt;/button&gt; &lt;!-- clearable --&gt;
-  &lt;ul class="select-options" role="listbox" id="{id}-listbox"&gt;
+  &lt;ul class="select-options" role="listbox" id="{id}-listbox"&gt;      &lt;!-- multiple: aria-multiselectable="true" --&gt;
     &lt;li role="option" id="{id}-option-0" data-value="…" aria-selected="false"&gt;…&lt;/li&gt;
     &lt;ul class="select-group" role="group" aria-labelledby="{id}-group-1"&gt;
       &lt;li class="select-group-label" role="presentation" id="{id}-group-1"&gt;Group&lt;/li&gt;

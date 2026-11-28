@@ -52,6 +52,26 @@ $$('.theme-switch button').forEach((button) =>
 $$('.code pre, pre.log').forEach((pre) => {
   pre.tabIndex = 0
 })
+// Tables only get a tab stop when they actually scroll (narrow screens, wide tables).
+const syncTableFocus = (wrap) => {
+  if (wrap.scrollWidth > wrap.clientWidth + 1) {
+    wrap.tabIndex = 0
+    if (!wrap.hasAttribute('role')) wrap.setAttribute('role', 'region')
+    if (!wrap.hasAttribute('aria-label')) wrap.setAttribute('aria-label', 'Scrollable table')
+  } else if (wrap.getAttribute('role') === 'region') {
+    wrap.removeAttribute('tabindex')
+    wrap.removeAttribute('role')
+    wrap.removeAttribute('aria-label')
+  }
+}
+{
+  const wraps = $$('.table-wrap')
+  wraps.forEach(syncTableFocus)
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver((entries) => entries.forEach((entry) => syncTableFocus(entry.target)))
+    wraps.forEach((wrap) => observer.observe(wrap))
+  }
+}
 // demo outputs: a labelled log region (aria-label is not allowed on a bare <pre>)
 $$('pre.log').forEach((pre) => {
   pre.setAttribute('role', 'log')
@@ -251,10 +271,21 @@ for (const [id, options] of [
   const el = document.getElementById('events-demo')
   const out = document.getElementById('events-log')
   if (el && out) {
-    for (const type of ['input', 'change', 'vs:change', 'vs:open', 'vs:close']) {
+    const veto = document.getElementById('events-veto')
+    el.addEventListener('vs:beforechange', (e) => {
+      if (veto?.checked && e.detail.value === 'c') e.preventDefault()
+    })
+    for (const type of ['vs:beforechange', 'input', 'change', 'vs:change', 'vs:open', 'vs:close']) {
       el.addEventListener(type, (e) => {
-        const detail = e.detail ? JSON.stringify({ value: e.detail.value, label: e.detail.label }) : ''
-        log(out, `${type.padEnd(9)} value=${JSON.stringify(el.value)} ${detail}`)
+        const d = e.detail
+        let detail = ''
+        if (d && 'previousValue' in d) {
+          detail = `${JSON.stringify(d.previousValue)} → ${JSON.stringify(d.value)}  reason=${d.reason} source=${d.source}`
+          if (e.defaultPrevented) detail += '  (cancelled)'
+        } else if (d && 'reason' in d) {
+          detail = `reason=${d.reason} source=${d.source}`
+        }
+        log(out, `${type.padEnd(15)} ${detail}`)
       })
     }
     make('events-demo', { clearable: true })
@@ -277,8 +308,14 @@ for (const [id, options] of [
   const state = document.getElementById('api-state')
   if (el && state) {
     let api = make('api-demo', { clearable: true })
+    let showSnapshot = false
     const show = () => {
       const s = Select.getInstance(el)
+      if (s && showSnapshot) {
+        showSnapshot = false
+        state.textContent = `snapshot():\n${JSON.stringify(s.snapshot(), null, 2)}`
+        return
+      }
       state.textContent = s
         ? JSON.stringify(
             {
@@ -299,6 +336,7 @@ for (const [id, options] of [
       toggle: () => api.toggle(),
       focus: () => api.focus(),
       'setValue("uk")': () => api.setValue('uk'),
+      "setValue('fr', { source: 'agent' })": () => api.setValue('fr', { source: 'agent' }),
       'value = "de"': () => (api.value = 'de'),
       clear: () => api.clear(),
       'add option + refresh': () => {
@@ -309,6 +347,9 @@ for (const [id, options] of [
       destroy: () => api.destroy(),
       'new Select()': () => {
         api = make('api-demo', { clearable: true })
+      },
+      'snapshot()': () => {
+        showSnapshot = true
       },
     }
     const controls = document.getElementById('api-controls')

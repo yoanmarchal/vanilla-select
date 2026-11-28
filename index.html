@@ -70,6 +70,7 @@
                   <li><a href="#dark-mode">Dark mode</a></li>
                   <li><a href="#structure">DOM structure</a></li>
                   <li><a href="#classes">Classes</a></li>
+                  <li><a href="#state-attributes">State attributes and slots</a></li>
                   <li><a href="#rtl">Right-to-left</a></li>
                 </ol>
               </li>
@@ -377,6 +378,9 @@ new Select('#country')</code></pre>
   loadingText: 'Loading…',
   errorText: 'Could not load results',
   minQueryText: (min) =&gt; `Type at least ${min} characters`,
+  loop: false,
+  filter: 'contains',
+  debug: false,
 })</code></pre>
         </div>
         <div class="table-wrap">
@@ -495,6 +499,30 @@ new Select('#country')</code></pre>
                 <td><code>string</code></td>
                 <td><code>'Could not load results'</code></td>
                 <td>Remote search: on failure</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-loop"><code>loop</code></a>
+                </td>
+                <td><code>boolean</code></td>
+                <td><code>false</code></td>
+                <td>Arrow keys wrap around</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-filter"><code>filter</code></a>
+                </td>
+                <td><code>'contains' | 'startsWith' | function</code></td>
+                <td><code>'contains'</code></td>
+                <td>Local search matching</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-debug"><code>debug</code></a>
+                </td>
+                <td><code>boolean | function</code></td>
+                <td><code>false</code></td>
+                <td>Log every <code>vs:*</code> event with its reason</td>
               </tr>
               <tr>
                 <td>
@@ -745,6 +773,68 @@ new Select('#country')</code></pre>
           <p>
             Remote search: shown while the query is shorter than <code>minQueryLength</code>, and when the
             list opens before anything was typed.
+          </p>
+        </div>
+
+        <div class="ref" id="option-loop">
+          <h4>loop</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>boolean</code></dd>
+            <dt>Default</dt>
+            <dd><code>false</code></dd>
+          </dl>
+          <p>
+            With <code>true</code>, <kbd>↓</kbd> on the last option goes to the first one and <kbd>↑</kbd> on
+            the first goes to the last. By default the arrows stop at the ends, like a native select.
+            <kbd>PageUp</kbd>/<kbd>PageDown</kbd> always stop at the ends.
+          </p>
+        </div>
+
+        <div class="ref" id="option-filter">
+          <h4>filter</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd class="wrap">
+              <code
+                >'contains' | 'startsWith' | ((option: { value, label, option }, query: string) =&gt;
+                boolean)</code
+              >
+            </dd>
+            <dt>Default</dt>
+            <dd><code>'contains'</code></dd>
+          </dl>
+          <p>
+            How local search matches options. <code>'contains'</code> and <code>'startsWith'</code> compare
+            the label, ignoring case and accents. A function receives the option and the trimmed typed text
+            (as typed: normalize it yourself) and returns whether it matches, for example to search on the
+            value or on extra <code>data-*</code> keywords. Ignored with <code>loadOptions</code> (the server
+            filters).
+          </p>
+          <div class="code">
+            <span class="lang">js</span>
+            <pre><code>new Select('#country', {
+  search: true,
+  // match the ISO code too: "fr" finds France
+  filter: ({ value, label }, query) =&gt;
+    value.startsWith(query.toLowerCase()) || label.toLowerCase().includes(query.toLowerCase()),
+})</code></pre>
+          </div>
+        </div>
+
+        <div class="ref" id="option-debug">
+          <h4>debug</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>boolean | ((type: string, detail: unknown) =&gt; void)</code></dd>
+            <dt>Default</dt>
+            <dd><code>false</code></dd>
+          </dl>
+          <p>
+            Logs every <code>vs:beforechange</code>, <code>vs:change</code>, <code>vs:open</code> and
+            <code>vs:close</code> with its detail (reason and source included): <code>true</code> uses
+            <code>console.debug('[vanilla-select #id]', type, detail)</code>, a function receives
+            <code>(type, detail)</code> (send it to your logger or an agent).
           </p>
         </div>
 
@@ -1068,6 +1158,18 @@ new Select('#country')</code></pre>
               </tr>
             </thead>
             <tbody>
+              <tr id="event-vs-beforechange">
+                <td><code>vs:beforechange</code></td>
+                <td><code>CustomEvent</code>, cancelable</td>
+                <td>
+                  Before a change is applied (not for native-mode user changes, already applied by the
+                  browser)
+                </td>
+                <td>
+                  <code>{ value, label, option, data, previousValue, reason, source }</code> of the
+                  <em>next</em> value; <code>preventDefault()</code> cancels the change
+                </td>
+              </tr>
               <tr id="event-input">
                 <td><code>input</code></td>
                 <td><code>Event</code></td>
@@ -1079,32 +1181,32 @@ new Select('#country')</code></pre>
                 <td><code>CustomEvent</code> (custom mode)</td>
                 <td>Right after <code>input</code></td>
                 <td>
-                  <code>{ value, label, option, data }</code> (custom mode; native modes fire the browser's
-                  own <code>change</code>)
+                  Same as <code>vs:change</code> (custom mode; native modes fire the browser's own
+                  <code>change</code>)
                 </td>
               </tr>
               <tr id="event-vs-change">
                 <td><code>vs:change</code></td>
                 <td><code>CustomEvent</code></td>
                 <td>Right after <code>change</code>, in every mode</td>
-                <td><code>{ value, label, option, data }</code></td>
+                <td><code>{ value, label, option, data, previousValue, reason, source }</code></td>
               </tr>
               <tr id="event-vs-open">
                 <td><code>vs:open</code></td>
                 <td><code>CustomEvent</code></td>
                 <td>The list opens (custom mode)</td>
-                <td><code>null</code></td>
+                <td><code>{ open: true, reason, source }</code></td>
               </tr>
               <tr id="event-vs-close">
                 <td><code>vs:close</code></td>
                 <td><code>CustomEvent</code></td>
                 <td>The list closes (custom mode), including on <code>destroy()</code></td>
-                <td><code>null</code></td>
+                <td><code>{ open: false, reason, source }</code></td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p>The detail of <code>change</code> and <code>vs:change</code>:</p>
+        <p>The detail of <code>vs:beforechange</code>, <code>change</code> and <code>vs:change</code>:</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -1135,15 +1237,155 @@ new Select('#country')</code></pre>
                 <td><code>Record&lt;string, string&gt;</code></td>
                 <td>The option's <code>data-*</code> attributes, <code>{}</code> when cleared</td>
               </tr>
+              <tr>
+                <td><code>previousValue</code></td>
+                <td><code>string</code></td>
+                <td>The value before the change</td>
+              </tr>
+              <tr>
+                <td><code>reason</code></td>
+                <td><code>SelectChangeReason</code></td>
+                <td>What caused it (see below)</td>
+              </tr>
+              <tr>
+                <td><code>source</code></td>
+                <td><code>SelectChangeSource</code></td>
+                <td>
+                  The input: <code>'keyboard'</code>, <code>'mouse'</code>, <code>'touch'</code>,
+                  <code>'pen'</code>, <code>'programmatic'</code>, <code>'agent'</code> or
+                  <code>'unknown'</code>
+                </td>
+              </tr>
             </tbody>
           </table>
+        </div>
+        <h3 id="event-reasons">Reasons</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><code>reason</code></th>
+                <th>Events</th>
+                <th>When</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>item-press</code></td>
+                <td>change</td>
+                <td>An option was clicked or tapped</td>
+              </tr>
+              <tr>
+                <td><code>keyboard-select</code></td>
+                <td>change</td>
+                <td>
+                  <kbd>Enter</kbd>, <kbd>Space</kbd> or <kbd>Alt</kbd>+<kbd>↑</kbd> on the active option
+                </td>
+              </tr>
+              <tr>
+                <td><code>tab</code></td>
+                <td>change, close</td>
+                <td><kbd>Tab</kbd> while open</td>
+              </tr>
+              <tr>
+                <td><code>typeahead</code></td>
+                <td>change</td>
+                <td>Typing letters on the closed select-only control</td>
+              </tr>
+              <tr>
+                <td><code>clear-press</code></td>
+                <td>change, close</td>
+                <td>The clear button</td>
+              </tr>
+              <tr>
+                <td><code>native</code></td>
+                <td>change</td>
+                <td>A user change in a native mode (source <code>unknown</code>)</td>
+              </tr>
+              <tr>
+                <td><code>programmatic</code></td>
+                <td>all</td>
+                <td>
+                  <code>setValue()</code>, <code>clear()</code>, <code>open()</code>, <code>close()</code>,
+                  <code>toggle()</code> from code
+                </td>
+              </tr>
+              <tr>
+                <td><code>trigger-press</code></td>
+                <td>open, close</td>
+                <td>Clicking the control</td>
+              </tr>
+              <tr>
+                <td><code>keyboard</code></td>
+                <td>open</td>
+                <td>
+                  Arrows, <kbd>Enter</kbd>, <kbd>Space</kbd>, <kbd>Home</kbd>/<kbd>End</kbd> on the closed
+                  control
+                </td>
+              </tr>
+              <tr>
+                <td><code>typing</code></td>
+                <td>open</td>
+                <td>Typing in the search input</td>
+              </tr>
+              <tr>
+                <td><code>item-select</code></td>
+                <td>close</td>
+                <td>Closing after a pick</td>
+              </tr>
+              <tr>
+                <td><code>escape-key</code></td>
+                <td>close</td>
+                <td><kbd>Esc</kbd></td>
+              </tr>
+              <tr>
+                <td><code>outside-press</code></td>
+                <td>close</td>
+                <td>Pressing outside the widget</td>
+              </tr>
+              <tr>
+                <td><code>focus-out</code></td>
+                <td>close</td>
+                <td>Focus left the widget</td>
+              </tr>
+              <tr>
+                <td><code>disabled</code></td>
+                <td>close</td>
+                <td>The select became disabled</td>
+              </tr>
+              <tr>
+                <td><code>empty-query</code></td>
+                <td>close</td>
+                <td>Remote search: the query was erased</td>
+              </tr>
+              <tr>
+                <td><code>destroy</code></td>
+                <td>close</td>
+                <td><code>destroy()</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="event-cancel">Cancelling a change</h3>
+        <p>
+          <code>vs:beforechange</code> is dispatched before every change (user, <code>setValue</code>,
+          <code>clear</code>, clear button), unless <code>silent</code>. Call <code>preventDefault()</code> to
+          keep the current value: the control is unchanged, no other change event fires, and
+          <code>setValue()</code> returns <code>false</code>.
+        </p>
+        <div class="code">
+          <span class="lang">js</span>
+          <pre><code>select.addEventListener('vs:beforechange', (e) =&gt; {
+  if (e.detail.value === 'archived' &amp;&amp; !confirmed) e.preventDefault()
+})</code></pre>
         </div>
         <p>What fires what:</p>
         <ul>
           <li>
             User selection (click, <kbd>Enter</kbd>, <kbd>Tab</kbd>, typeahead while closed),
-            <code>setValue()</code>, <code>clear()</code>, the clear button: <code>input</code> →
-            <code>change</code> → <code>vs:change</code>, only when the value actually changes.
+            <code>setValue()</code>, <code>clear()</code>, the clear button: <code>vs:beforechange</code> →
+            <code>input</code> → <code>change</code> → <code>vs:change</code>, only when the value actually
+            changes.
           </li>
           <li>
             <code>setValue(v, { silent: true })</code> / <code>clear({ silent: true })</code>: no event.
@@ -1173,6 +1415,7 @@ new Select('#country')</code></pre>
             <button type="button" id="events-set">setValue('b')</button>
             <button type="button" id="events-set-silent">setValue('c', { silent: true })</button>
             <button type="button" id="events-assign">select.value = 'a'</button>
+            <label><input type="checkbox" id="events-veto" /> Cancel changes to “C”</label>
             <button type="button" id="events-clear-log">Clear log</button>
           </div>
           <pre
@@ -1315,16 +1558,18 @@ new Select('#country')</code></pre>
                 <td>Focuses the visible control.</td>
               </tr>
               <tr id="api-setValue">
-                <td><code>setValue(value, { silent? })</code></td>
+                <td><code>setValue(value, { silent?, source? })</code></td>
                 <td><code>boolean</code></td>
                 <td>
                   Selects the enabled option with that value; <code>''</code> (or the placeholder value)
-                  clears. Returns <code>false</code> when no enabled option matches.
-                  <code>silent: true</code>: no event.
+                  clears. Returns <code>false</code> when no enabled option matches or when
+                  <code>vs:beforechange</code> cancelled it. <code>silent: true</code>: no event.
+                  <code>source: 'agent'</code>: reported as the event <code>source</code> (default
+                  <code>'programmatic'</code>).
                 </td>
               </tr>
               <tr id="api-clear">
-                <td><code>clear({ silent? })</code></td>
+                <td><code>clear({ silent?, source? })</code></td>
                 <td><code>void</code></td>
                 <td>
                   Back to the placeholder, or no selection (<code>selectedIndex = -1</code>) without
@@ -1351,6 +1596,19 @@ new Select('#country')</code></pre>
                 <td><code>isDisabled()</code></td>
                 <td><code>boolean</code></td>
                 <td>Whether the native select is disabled.</td>
+              </tr>
+              <tr id="api-snapshot">
+                <td><code>snapshot()</code></td>
+                <td><code>SelectSnapshot</code></td>
+                <td>
+                  Serializable state for tools and agents (no DOM references): <code>id</code>,
+                  <code>mode</code>, <code>name</code>, <code>value</code>, <code>label</code>,
+                  <code>open</code>, <code>disabled</code>, <code>required</code>, <code>invalid</code>,
+                  <code>loading</code>, <code>query</code> (search text or <code>null</code>),
+                  <code>highlighted</code> (<code>{ value, label }</code> or <code>null</code>) and
+                  <code>options</code> (<code>{ value, label, disabled, selected, group }</code>, without the
+                  placeholder and hidden options).
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2007,6 +2265,129 @@ new Select('#country')</code></pre>
           Selected and disabled options are styled through <code>[aria-selected="true"]</code> and
           <code>[aria-disabled="true"]</code>.
         </p>
+
+        <h3 id="state-attributes">State attributes and slots</h3>
+        <p>
+          Each part has a <code>data-slot</code> and the state is also exposed as
+          <code>data-*</code> attributes, the convention of headless component libraries. Prefer them in new
+          styles; the classes above stay for compatibility.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><code>data-slot</code></th>
+                <th>Element</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>root</code></td>
+                <td>Wrapper (<code>.select</code>)</td>
+              </tr>
+              <tr>
+                <td><code>trigger</code></td>
+                <td>Select-only control, or the native select in native modes</td>
+              </tr>
+              <tr>
+                <td><code>input</code></td>
+                <td>Search input</td>
+              </tr>
+              <tr>
+                <td><code>native</code></td>
+                <td>Hidden native select (custom mode)</td>
+              </tr>
+              <tr>
+                <td><code>list</code></td>
+                <td>Listbox</td>
+              </tr>
+              <tr>
+                <td><code>item</code></td>
+                <td>Option</td>
+              </tr>
+              <tr>
+                <td><code>group</code> / <code>group-label</code></td>
+                <td>Optgroup and its label</td>
+              </tr>
+              <tr>
+                <td><code>empty</code></td>
+                <td>No results / loading / error / hint message</td>
+              </tr>
+              <tr>
+                <td><code>status</code></td>
+                <td>Live region</td>
+              </tr>
+              <tr>
+                <td><code>clear</code></td>
+                <td>Clear button</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Attribute</th>
+                <th>On</th>
+                <th>Present when</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>data-open</code> / <code>data-closed</code></td>
+                <td>root, trigger/input</td>
+                <td>The list is open / closed (custom mode)</td>
+              </tr>
+              <tr>
+                <td><code>data-side</code></td>
+                <td>root</td>
+                <td><code>"bottom"</code> or <code>"top"</code> while open</td>
+              </tr>
+              <tr>
+                <td><code>data-placeholder</code></td>
+                <td>root, trigger/input</td>
+                <td>Nothing is selected</td>
+              </tr>
+              <tr>
+                <td><code>data-disabled</code></td>
+                <td>root, trigger/input, item</td>
+                <td>Disabled select or option</td>
+              </tr>
+              <tr>
+                <td><code>data-invalid</code></td>
+                <td>root</td>
+                <td>Failed validation (until a value is picked)</td>
+              </tr>
+              <tr>
+                <td><code>data-loading</code></td>
+                <td>root</td>
+                <td>Remote search in progress</td>
+              </tr>
+              <tr>
+                <td><code>data-highlighted</code></td>
+                <td>item</td>
+                <td>Keyboard/hover active option</td>
+              </tr>
+              <tr>
+                <td><code>data-selected</code></td>
+                <td>item</td>
+                <td>Selected option</td>
+              </tr>
+              <tr>
+                <td><code>data-mode</code></td>
+                <td>root</td>
+                <td><code>custom</code>, <code>base-select</code> or <code>os</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code">
+          <span class="lang">css</span>
+          <pre><code>[data-slot='root'][data-open] [data-slot='trigger'] { border-color: var(--vs-focus); }
+[data-slot='item'][data-highlighted] { background: #1c2230; color: #fff; }
+[data-slot='item'][data-selected]::after { content: '✓'; }</code></pre>
+        </div>
 
         <h3 id="rtl">Right-to-left</h3>
         <p>

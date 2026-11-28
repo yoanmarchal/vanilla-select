@@ -42,25 +42,29 @@ visible control (and kept in sync), so help text and error messages reach screen
 
 ### Options
 
-| Option            | Default                                | Description                                                                                                 |
-| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `search`          | `false`                                | Editable combobox with list filtering (also `data-search`)                                                  |
-| `clearable`       | `false`                                | Adds a button that resets to the placeholder (also `data-clearable`)                                        |
-| `native`          | `false`                                | `'auto'`: real `<select>` styled with `appearance: base-select` where supported                             |
-| `nativeOnTouch`   | `false`                                | Keep the operating system picker on touch devices (`pointer: coarse`)                                       |
-| `noResultsText`   | `'No results'`                         | Shown when a search matches nothing                                                                         |
-| `resultsText`     | English plural                         | `(count) => string`, announced to screen readers while filtering (debounced)                                |
-| `clearLabel`      | `'Clear selection'`                    | Accessible name of the clear button                                                                         |
-| `requiredMessage` | `'Please select an item in the list.'` | Validation message for legacy non-empty placeholders                                                        |
-| `searchDebounce`  | `0`                                    | Delay (ms) before filtering while typing, for very large lists. Enter/arrows apply the pending filter first |
-| `loadOptions`     | `null`                                 | `(query, { signal }) => Promise<{ value, label, data? }[]>`: remote search (see below)                      |
-| `minQueryLength`  | `1`                                    | Remote search: characters required before `loadOptions` is called                                           |
-| `loadingText`     | `'Loading…'`                           | Remote search: shown and announced while waiting                                                            |
-| `errorText`       | `'Could not load results'`             | Remote search: shown and announced when `loadOptions` fails                                                 |
-| `minQueryText`    | `n => 'Type at least n characters'`    | Remote search: shown while the query is too short                                                           |
-| `loop`            | `false`                                | Arrow keys wrap from the last option to the first and back                                                  |
-| `filter`          | `'contains'`                           | Local search matching: `'contains'`, `'startsWith'` or `(option, query) => boolean`                         |
-| `debug`           | `false`                                | Log every `vs:*` event with its reason: `true` (console) or `(type, detail) => void`                        |
+| Option              | Default                                | Description                                                                                                 |
+| ------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `search`            | `false`                                | Editable combobox with list filtering (also `data-search`)                                                  |
+| `clearable`         | `false`                                | Adds a button that resets to the placeholder (also `data-clearable`)                                        |
+| `native`            | `false`                                | `'auto'`: real `<select>` styled with `appearance: base-select` where supported                             |
+| `nativeOnTouch`     | `false`                                | Keep the operating system picker on touch devices (`pointer: coarse`)                                       |
+| `noResultsText`     | `'No results'`                         | Shown when a search matches nothing                                                                         |
+| `resultsText`       | English plural                         | `(count) => string`, announced to screen readers while filtering (debounced)                                |
+| `clearLabel`        | `'Clear selection'`                    | Accessible name of the clear button                                                                         |
+| `requiredMessage`   | `'Please select an item in the list.'` | Validation message for legacy non-empty placeholders                                                        |
+| `searchDebounce`    | `0`                                    | Delay (ms) before filtering while typing, for very large lists. Enter/arrows apply the pending filter first |
+| `loadOptions`       | `null`                                 | `(query, { signal }) => Promise<{ value, label, data? }[]>`: remote search (see below)                      |
+| `minQueryLength`    | `1`                                    | Remote search: characters required before `loadOptions` is called                                           |
+| `loadingText`       | `'Loading…'`                           | Remote search: shown and announced while waiting                                                            |
+| `errorText`         | `'Could not load results'`             | Remote search: shown and announced when `loadOptions` fails                                                 |
+| `minQueryText`      | `n => 'Type at least n characters'`    | Remote search: shown while the query is too short                                                           |
+| `loop`              | `false`                                | Arrow keys wrap from the last option to the first and back                                                  |
+| `filter`            | `'contains'`                           | Local search matching: `'contains'`, `'startsWith'` or `(option, query) => boolean`                         |
+| `debug`             | `false`                                | Log every `vs:*` event with its reason: `true` (console) or `(type, detail) => void`                        |
+| `maxSelected`       | `0`                                    | `<select multiple>`: maximum number of selected options (`0`: no limit)                                     |
+| `selectedText`      | `n => "n selected"`                    | `<select multiple>`: text of the select-only control when options are selected                              |
+| `removeLabel`       | `l => "Remove l"`                      | `<select multiple>`: accessible name of a chip's remove button                                              |
+| `selectedListLabel` | `"Selected"`                           | `<select multiple>`: accessible name of the list of chips                                                   |
 
 Translate the texts by passing your own, e.g. in French:
 
@@ -71,6 +75,19 @@ new Select('#ville', {
   resultsText: (n) => `${n} résultat${n > 1 ? 's' : ''}`,
   clearLabel: 'Effacer la sélection',
 })
+```
+
+### Multiple selection
+
+Enhance a `<select multiple>`: options are toggled (the list stays open to pick more), the
+selection is shown as chips with remove buttons, and the native element still submits every
+value.
+
+```js
+const toppings = new Select('#toppings', { clearable: true, maxSelected: 3 })
+toppings.values // ['ham']
+toppings.setValue(['cheese', 'mushrooms'])
+select.addEventListener('vs:change', (e) => console.log(e.detail.values, e.detail.previousValues))
 ```
 
 ### Remote search

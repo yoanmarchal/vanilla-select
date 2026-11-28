@@ -900,3 +900,266 @@ test('debug: a function receives every vs:* event, true logs with console.debug'
   assert.equal(lines[0][0], '[vanilla-select #s]')
   assert.equal(lines[0][1], 'vs:beforechange')
 })
+
+// --- <select multiple> ---------------------------------------------------------
+
+const multiHtml = `
+  <form id="mf">
+    <label for="m">Toppings</label>
+    <select id="m" name="m" multiple required>
+      <option value="">Pick toppings</option>
+      <option value="cheese">Cheese</option>
+      <option value="ham" selected>Ham</option>
+      <option value="olives" disabled>Olives</option>
+      <option value="mushrooms">Mushrooms</option>
+      <option value="pepper">Pepper</option>
+    </select>
+  </form>`
+
+const multiSelect = (options = {}) => {
+  instance.destroy()
+  document.body.innerHTML = multiHtml
+  select = document.getElementById('m')
+  instance = new Select(select, options)
+  combobox = instance.customSelect.el
+  listbox = instance.customSelect.options
+  return instance
+}
+const chipLabels = () =>
+  [...instance.customSelect.wrapper.querySelectorAll('.select-chip-label')].map((c) => c.textContent)
+const optionLi = (value) => listbox.querySelector(`[data-value="${value}"]`)
+
+test('multiple: listbox, chips and control text', () => {
+  multiSelect()
+  const wrapper = instance.customSelect.wrapper
+  assert.equal(instance.multiple, true)
+  assert.ok(wrapper.classList.contains('is-multiple') && wrapper.hasAttribute('data-multiple'))
+  assert.equal(listbox.getAttribute('aria-multiselectable'), 'true')
+  assert.equal(listbox.querySelectorAll('[role="option"]').length, 5) // placeholder excluded
+  assert.deepEqual(instance.values, ['ham'])
+  assert.deepEqual(chipLabels(), ['Ham'])
+  assert.equal(combobox.textContent, '1 selected')
+  assert.equal(instance.selected, 'Ham')
+  const chips = instance.customSelect.chips
+  assert.equal(chips.dataset.slot, 'chips')
+  assert.equal(chips.getAttribute('aria-label'), 'Selected')
+  assert.equal(chips.querySelector('.select-chip-remove').getAttribute('aria-label'), 'Remove Ham')
+  // the chips come before the control in the DOM (reading and tab order)
+  assert.ok(chips.compareDocumentPosition(combobox) & window.Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
+test('multiple: clicking options toggles them and keeps the list open', () => {
+  multiSelect()
+  combobox.click()
+  optionLi('cheese').click()
+  assert.equal(instance.isOpen, true)
+  assert.deepEqual(instance.values, ['cheese', 'ham']) // option order, not click order
+  assert.equal(optionLi('cheese').getAttribute('aria-selected'), 'true')
+  assert.deepEqual(chipLabels(), ['Cheese', 'Ham'])
+  assert.equal(combobox.textContent, '2 selected')
+  optionLi('ham').click()
+  assert.deepEqual(instance.values, ['cheese'])
+  optionLi('olives').click() // disabled
+  assert.deepEqual(instance.values, ['cheese'])
+})
+
+test('multiple: Enter and Space toggle, Tab and Alt+Up close without changing', () => {
+  multiSelect()
+  key('ArrowDown') // opens on the first selected option (Ham)
+  assert.equal(document.getElementById(combobox.getAttribute('aria-activedescendant')).dataset.value, 'ham')
+  key('ArrowUp') // Cheese
+  key('Enter')
+  assert.deepEqual(instance.values, ['cheese', 'ham'])
+  assert.equal(instance.isOpen, true)
+  key(' ')
+  assert.deepEqual(instance.values, ['ham'])
+  key('Tab')
+  assert.equal(instance.isOpen, false)
+  assert.deepEqual(instance.values, ['ham'])
+  key('ArrowDown')
+  key('ArrowUp', { altKey: true })
+  assert.equal(instance.isOpen, false)
+  assert.deepEqual(instance.values, ['ham'])
+})
+
+test('multiple: typing on the closed control opens and moves, never selects', () => {
+  multiSelect()
+  key('p')
+  assert.equal(instance.isOpen, true)
+  assert.equal(
+    document.getElementById(combobox.getAttribute('aria-activedescendant')).dataset.value,
+    'pepper'
+  )
+  assert.deepEqual(instance.values, ['ham'])
+})
+
+test('multiple: chip remove buttons deselect and keep the focus nearby', () => {
+  multiSelect()
+  instance.setValue(['cheese', 'ham', 'pepper'])
+  const changes = []
+  select.addEventListener('vs:change', (e) => changes.push([e.detail.reason, e.detail.values]))
+  const removeOf = (label) =>
+    [...instance.customSelect.chips.querySelectorAll('.select-chip')]
+      .find((c) => c.textContent === label)
+      .querySelector('button')
+
+  removeOf('Ham').click()
+  assert.deepEqual(instance.values, ['cheese', 'pepper'])
+  assert.equal(document.activeElement.getAttribute('aria-label'), 'Remove Pepper') // next chip
+  removeOf('Pepper').click()
+  assert.equal(document.activeElement.getAttribute('aria-label'), 'Remove Cheese') // previous chip
+  removeOf('Cheese').click()
+  assert.equal(document.activeElement, combobox) // no chip left
+  assert.equal(instance.customSelect.chips.hidden, true)
+  assert.equal(combobox.textContent, 'Pick toppings')
+  assert.deepEqual(changes, [
+    ['chip-remove', ['cheese', 'pepper']],
+    ['chip-remove', ['cheese']],
+    ['chip-remove', []],
+  ])
+})
+
+test('multiple: change details carry values, labels and previous values', () => {
+  multiSelect()
+  const details = []
+  select.addEventListener('vs:change', (e) => details.push(e.detail))
+  combobox.click()
+  optionLi('pepper').click()
+  const d = details[0]
+  assert.deepEqual(d.values, ['ham', 'pepper'])
+  assert.deepEqual(d.labels, ['Ham', 'Pepper'])
+  assert.deepEqual(d.previousValues, ['ham'])
+  assert.equal(d.value, 'ham') // first selected, like select.value
+  assert.equal(d.reason, 'item-press')
+})
+
+test('multiple: setValue with an array, clear(), and invalid values', () => {
+  multiSelect()
+  assert.equal(instance.setValue(['pepper', 'cheese']), true)
+  assert.deepEqual(instance.values, ['cheese', 'pepper'])
+  assert.equal(instance.setValue(['olives']), false) // disabled
+  assert.equal(instance.setValue(['cheese', 'nope']), false) // unknown: nothing changes
+  assert.deepEqual(instance.values, ['cheese', 'pepper'])
+  assert.equal(instance.setValue('mushrooms'), true) // a string replaces the selection
+  assert.deepEqual(instance.values, ['mushrooms'])
+  instance.clear()
+  assert.deepEqual(instance.values, [])
+  instance.setValue(['ham'])
+  assert.equal(instance.setValue([]), true)
+  assert.deepEqual(instance.values, [])
+})
+
+test('multiple: maxSelected blocks further picks', () => {
+  multiSelect({ maxSelected: 2 })
+  combobox.click()
+  optionLi('cheese').click()
+  assert.deepEqual(instance.values, ['cheese', 'ham'])
+  assert.equal(optionLi('pepper').getAttribute('aria-disabled'), 'true') // at the limit
+  optionLi('pepper').click()
+  assert.deepEqual(instance.values, ['cheese', 'ham'])
+  assert.equal(instance.setValue(['cheese', 'ham', 'pepper']), false)
+  optionLi('ham').click() // deselecting frees a slot
+  assert.equal(optionLi('pepper').hasAttribute('aria-disabled'), false)
+  optionLi('pepper').click()
+  assert.deepEqual(instance.values, ['cheese', 'pepper'])
+})
+
+test('multiple: form submission and required validation', () => {
+  multiSelect()
+  instance.setValue(['cheese', 'pepper'])
+  assert.deepEqual(new window.FormData(document.getElementById('mf')).getAll('m'), ['cheese', 'pepper'])
+  instance.clear()
+  assert.equal(select.checkValidity(), false) // required and nothing selected
+})
+
+test('multiple: vs:beforechange can cancel a toggle', () => {
+  multiSelect()
+  select.addEventListener('vs:beforechange', (e) => {
+    if (e.detail.values.includes('pepper')) e.preventDefault()
+  })
+  combobox.click()
+  optionLi('pepper').click()
+  assert.deepEqual(instance.values, ['ham'])
+  assert.equal(optionLi('pepper').getAttribute('aria-selected'), 'false')
+})
+
+test('multiple + search: query kept while picking, Backspace removes the last chip', () => {
+  multiSelect({ search: true })
+  type('e') // Cheese, Mushrooms? no: Cheese, Pepper (and Olives, disabled)
+  key('Enter') // first match
+  assert.deepEqual(instance.values, ['cheese', 'ham'])
+  assert.equal(instance.isOpen, true)
+  assert.equal(combobox.value, 'e') // still searching
+  key('Escape')
+  assert.equal(combobox.value, '') // the input is only for searching
+  key('Backspace')
+  assert.deepEqual(instance.values, ['cheese'])
+})
+
+test('multiple: snapshot lists every value', () => {
+  multiSelect()
+  instance.setValue(['cheese', 'ham'])
+  const snap = instance.snapshot()
+  assert.equal(snap.multiple, true)
+  assert.deepEqual(snap.values, ['cheese', 'ham'])
+  assert.equal(snap.label, 'Cheese, Ham')
+  assert.deepEqual(
+    snap.options.filter((o) => o.selected).map((o) => o.value),
+    ['cheese', 'ham']
+  )
+})
+
+test('multiple: native "auto" is ignored, the OS picker works on touch', () => {
+  instance.destroy()
+  document.body.innerHTML = multiHtml
+  select = document.getElementById('m')
+  instance = withGlobals({ CSS: { supports: () => true } }, () => new Select(select, { native: 'auto' }))
+  assert.equal(instance.mode, 'custom') // the customizable select has no multiple support
+
+  instance.destroy()
+  const touch = { matchMedia: (q) => ({ matches: q === '(pointer: coarse)' }) }
+  instance = withGlobals({ window: touch }, () => new Select(select, { nativeOnTouch: true }))
+  assert.equal(instance.mode, 'os')
+  const changes = []
+  select.addEventListener('vs:change', (e) => changes.push([e.detail.reason, e.detail.values]))
+  instance.setValue(['cheese', 'pepper'])
+  // the user also picks Mushrooms in the OS picker
+  select.options[4].selected = true
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+  assert.deepEqual(changes, [
+    ['programmatic', ['cheese', 'pepper']],
+    ['native', ['cheese', 'mushrooms', 'pepper']],
+  ])
+})
+
+test('multiple + remote: every selected option survives new results', async () => {
+  instance.destroy()
+  document.body.innerHTML = `<label for="rm">Cities</label><select id="rm" name="rm" multiple></select>`
+  select = document.getElementById('rm')
+  const calls = []
+  instance = new Select(select, {
+    loadOptions: () => {
+      const d = deferred()
+      calls.push(d)
+      return d.promise
+    },
+  })
+  combobox = instance.customSelect.el
+  listbox = instance.customSelect.options
+  type('a')
+  calls[0].resolve([
+    { value: 'paris', label: 'Paris' },
+    { value: 'lyon', label: 'Lyon' },
+  ])
+  await tick()
+  key('Enter') // Paris
+  key('ArrowDown')
+  key('Enter') // Lyon
+  assert.deepEqual(instance.values, ['paris', 'lyon'])
+  type('n')
+  calls[1].resolve([{ value: 'nantes', label: 'Nantes' }])
+  await tick()
+  assert.deepEqual(visibleLabels(), ['Nantes'])
+  assert.deepEqual(instance.values, ['paris', 'lyon']) // kept, hidden from the list
+  assert.deepEqual(chipLabels(), ['Paris', 'Lyon'])
+})

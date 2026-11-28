@@ -50,6 +50,7 @@
               <li><a href="#modes">Rendering modes</a></li>
               <li><a href="#search">Search</a></li>
               <li><a href="#remote-search">Remote search</a></li>
+              <li><a href="#multiple">Multiple selection</a></li>
               <li><a href="#i18n">Texts and translation</a></li>
               <li><a href="#events">Events</a></li>
               <li>
@@ -241,10 +242,9 @@ new Select('#country')</code></pre>
           Everything is read from the native element: options, groups, labels, <code>disabled</code>,
           <code>required</code>, help text. You do not configure the options in JavaScript.
         </p>
-        <div class="warn">
+        <div class="note">
           <p>
-            <code>&lt;select multiple&gt;</code> is not supported: the constructor throws a
-            <code>TypeError</code>.
+            <code>&lt;select multiple&gt;</code> is supported: see <a href="#multiple">Multiple selection</a>.
           </p>
         </div>
 
@@ -381,6 +381,10 @@ new Select('#country')</code></pre>
   loop: false,
   filter: 'contains',
   debug: false,
+  maxSelected: 0,
+  selectedText: (count) =&gt; `${count} selected`,
+  removeLabel: (label) =&gt; `Remove ${label}`,
+  selectedListLabel: 'Selected',
 })</code></pre>
         </div>
         <div class="table-wrap">
@@ -523,6 +527,38 @@ new Select('#country')</code></pre>
                 <td><code>boolean | function</code></td>
                 <td><code>false</code></td>
                 <td>Log every <code>vs:*</code> event with its reason</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-maxSelected"><code>maxSelected</code></a>
+                </td>
+                <td><code>number</code></td>
+                <td><code>0</code></td>
+                <td>Multiple: maximum number of selected options</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-selectedText"><code>selectedText</code></a>
+                </td>
+                <td><code>(count) =&gt; string</code></td>
+                <td><code>'N selected'</code></td>
+                <td>Multiple: text of the select-only control</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-removeLabel"><code>removeLabel</code></a>
+                </td>
+                <td><code>(label) =&gt; string</code></td>
+                <td><code>'Remove &lt;label&gt;'</code></td>
+                <td>Multiple: accessible name of a chip's remove button</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-selectedListLabel"><code>selectedListLabel</code></a>
+                </td>
+                <td><code>string</code></td>
+                <td><code>'Selected'</code></td>
+                <td>Multiple: accessible name of the list of chips</td>
               </tr>
               <tr>
                 <td>
@@ -838,6 +874,60 @@ new Select('#country')</code></pre>
           </p>
         </div>
 
+        <div class="ref" id="option-maxSelected">
+          <h4>maxSelected</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>number</code></dd>
+            <dt>Default</dt>
+            <dd><code>0</code> (no limit)</dd>
+          </dl>
+          <p>
+            <code>&lt;select multiple&gt;</code> only. Once that many options are selected, the others are
+            shown disabled (<code>aria-disabled</code>) and cannot be picked until one is deselected;
+            <code>setValue()</code> with more values returns <code>false</code>.
+          </p>
+        </div>
+
+        <div class="ref" id="option-selectedText">
+          <h4>selectedText</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>(count: number) =&gt; string</code></dd>
+            <dt>Default</dt>
+            <dd><code>`${count} selected`</code></dd>
+          </dl>
+          <p>
+            <code>&lt;select multiple&gt;</code> without search: what the control shows when options are
+            selected (the chips show which ones). With nothing selected it shows the placeholder.
+          </p>
+        </div>
+
+        <div class="ref" id="option-removeLabel">
+          <h4>removeLabel</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>(label: string) =&gt; string</code></dd>
+            <dt>Default</dt>
+            <dd><code>`Remove ${label}`</code></dd>
+          </dl>
+          <p><code>&lt;select multiple&gt;</code>: accessible name of each chip's remove button.</p>
+        </div>
+
+        <div class="ref" id="option-selectedListLabel">
+          <h4>selectedListLabel</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>string</code></dd>
+            <dt>Default</dt>
+            <dd><code>'Selected'</code></dd>
+          </dl>
+          <p>
+            <code>&lt;select multiple&gt;</code>: accessible name (<code>aria-label</code>) of the list of
+            chips.
+          </p>
+        </div>
+
         <!-- ================================================================= -->
         <h2 id="modes">
           Rendering modes <a class="anchor" href="#modes" aria-label="Link to Rendering modes">#</a>
@@ -986,6 +1076,115 @@ new Select('#country')</code></pre>
         </div>
 
         <!-- ================================================================= -->
+        <h2 id="multiple">
+          Multiple selection <a class="anchor" href="#multiple" aria-label="Link to Multiple selection">#</a>
+        </h2>
+        <p>
+          Enhance a <code>&lt;select multiple&gt;</code>: the native element still holds the selection, so the
+          form submits every selected value, and <code>required</code>, <code>reset</code> and
+          <code>disabled</code> keep working.
+        </p>
+        <div class="code">
+          <span class="lang">html</span>
+          <pre><code>&lt;label for="toppings"&gt;Toppings&lt;/label&gt;
+&lt;select id="toppings" name="toppings" multiple&gt;
+  &lt;option value=""&gt;Pick toppings&lt;/option&gt;
+  &lt;option value="cheese"&gt;Cheese&lt;/option&gt;
+  &lt;option value="ham" selected&gt;Ham&lt;/option&gt;
+  &lt;option value="mushrooms"&gt;Mushrooms&lt;/option&gt;
+&lt;/select&gt;
+
+&lt;script type="module"&gt;
+  import Select from '@yoanmarchal/vanilla-select'
+  const toppings = new Select('#toppings', { clearable: true, maxSelected: 3 })
+  toppings.values            // ['ham']
+  toppings.setValue(['cheese', 'mushrooms'])
+&lt;/script&gt;</code></pre>
+        </div>
+        <ul>
+          <li>The list is <code>aria-multiselectable</code>; every selected option has a check mark.</li>
+          <li>
+            Clicking an option, or <kbd>Enter</kbd> / <kbd>Space</kbd> on the active one,
+            <strong>toggles</strong> it and keeps the list open to pick more. <kbd>Esc</kbd>,
+            <kbd>Tab</kbd> or <kbd>Alt</kbd>+<kbd>↑</kbd> close it without changing anything. Typing on the
+            closed control opens the list and moves to the match, it never selects.
+          </li>
+          <li>
+            The selected options are shown as <strong>chips</strong> above the control
+            (<code>.select-chips</code>, named by
+            <a href="#option-selectedListLabel"><code>selectedListLabel</code></a
+            >). Each has a real remove <code>&lt;button&gt;</code> (<a href="#option-removeLabel"
+              ><code>removeLabel</code></a
+            >); after removing one, focus moves to the next chip, the previous one, or the control.
+          </li>
+          <li>
+            Without search, the control shows the placeholder or
+            <a href="#option-selectedText"><code>selectedText</code></a> (“2 selected”). With search, the
+            input is only for searching: the query stays while you pick, and <kbd>Backspace</kbd> in an empty
+            input removes the last selected option.
+          </li>
+          <li>
+            <a href="#option-maxSelected"><code>maxSelected</code></a> limits the selection.
+          </li>
+          <li>
+            <code>clearable</code> clears everything. <code>setValue()</code> takes an array (or one value)
+            and sets the exact selection; <code>clear()</code> and <code>setValue([])</code> empty it;
+            <code>values</code> reads it.
+          </li>
+          <li>
+            Events: <code>vs:change</code> has <code>values</code>, <code>labels</code> and
+            <code>previousValues</code> (<code>value</code> is the first selected value, like
+            <code>select.value</code>). Removing a chip reports the reason <code>chip-remove</code>.
+          </li>
+          <li>
+            Local and remote search work: with <code>loadOptions</code>, every selected option is kept when
+            new results arrive.
+          </li>
+          <li>
+            <code>native: 'auto'</code> is ignored (the customizable select has no multiple support);
+            <code>nativeOnTouch</code> keeps the operating system multi-select picker on touch devices.
+          </li>
+        </ul>
+        <div class="demo">
+          <p class="demo-title">Live</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="multi-toppings">Toppings (max 3)</label>
+              <select id="multi-toppings" name="toppings" multiple>
+                <option value="">Pick toppings</option>
+                <option value="cheese">Cheese</option>
+                <option value="ham" selected>Ham</option>
+                <option value="olives" disabled>Olives (sold out)</option>
+                <option value="mushrooms">Mushrooms</option>
+                <option value="pepper">Pepper</option>
+                <option value="onion">Onion</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="multi-search">Languages (search)</label>
+              <select id="multi-search" name="languages" multiple>
+                <option value="">Search languages</option>
+                <option value="fr" selected>French</option>
+                <option value="en">English</option>
+                <option value="de">German</option>
+                <option value="es">Spanish</option>
+                <option value="it">Italian</option>
+                <option value="pt">Portuguese</option>
+                <option value="nl">Dutch</option>
+                <option value="ar">Arabic</option>
+                <option value="ja">Japanese</option>
+              </select>
+            </div>
+            <pre
+              class="log"
+              id="multi-out"
+              data-empty="vs:change values appear here."
+              style="flex: 1 1 14rem; border: 0"
+            ></pre>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
         <h2 id="remote-search">
           Remote search <a class="anchor" href="#remote-search" aria-label="Link to Remote search">#</a>
         </h2>
@@ -1107,6 +1306,10 @@ new Select('#country')</code></pre>
               <tr>
                 <td><code>loadingText</code>, <code>errorText</code>, <code>minQueryText</code></td>
                 <td>List and live region, remote search</td>
+              </tr>
+              <tr>
+                <td><code>selectedText</code>, <code>removeLabel</code>, <code>selectedListLabel</code></td>
+                <td>Multiple selection: control text, chip buttons, chip list</td>
               </tr>
             </tbody>
           </table>
@@ -1238,9 +1441,24 @@ new Select('#country')</code></pre>
                 <td>The option's <code>data-*</code> attributes, <code>{}</code> when cleared</td>
               </tr>
               <tr>
+                <td><code>values</code></td>
+                <td><code>string[]</code></td>
+                <td>Every selected value in option order (one at most for a single select)</td>
+              </tr>
+              <tr>
+                <td><code>labels</code></td>
+                <td><code>string[]</code></td>
+                <td>Labels of the selected options, same order as <code>values</code></td>
+              </tr>
+              <tr>
                 <td><code>previousValue</code></td>
                 <td><code>string</code></td>
                 <td>The value before the change</td>
+              </tr>
+              <tr>
+                <td><code>previousValues</code></td>
+                <td><code>string[]</code></td>
+                <td>The values before the change</td>
               </tr>
               <tr>
                 <td><code>reason</code></td>
@@ -1291,6 +1509,11 @@ new Select('#country')</code></pre>
                 <td><code>typeahead</code></td>
                 <td>change</td>
                 <td>Typing letters on the closed select-only control</td>
+              </tr>
+              <tr>
+                <td><code>chip-remove</code></td>
+                <td>change</td>
+                <td>Multiple: a chip's remove button, or <kbd>Backspace</kbd> in an empty search input</td>
               </tr>
               <tr>
                 <td><code>clear-press</code></td>
@@ -1476,12 +1699,34 @@ new Select('#country')</code></pre>
               <tr id="api-value">
                 <td><code>value</code></td>
                 <td><code>string</code> (read/write)</td>
-                <td>The native select value. Setting it is <code>setValue(value)</code> (events fire).</td>
+                <td>
+                  The native select value (the first selected one with <code>multiple</code>). Setting it is
+                  <code>setValue(value)</code> (events fire).
+                </td>
+              </tr>
+              <tr id="api-values">
+                <td><code>values</code></td>
+                <td><code>string[]</code> (read-only)</td>
+                <td>
+                  Every selected value, in option order (<code>[]</code> for none; one at most for a single
+                  select).
+                </td>
               </tr>
               <tr id="api-selected">
                 <td><code>selected</code></td>
                 <td><code>string | null</code> (read-only)</td>
-                <td>Label of the selected option, <code>null</code> for the placeholder.</td>
+                <td>
+                  Label of the selected option, <code>null</code> for the placeholder; with
+                  <code>multiple</code>, the labels joined with <code>', '</code>.
+                </td>
+              </tr>
+              <tr id="api-multiple">
+                <td><code>multiple</code></td>
+                <td><code>boolean</code> (read-only)</td>
+                <td>
+                  Whether the native select is <code>multiple</code> (see
+                  <a href="#multiple">Multiple selection</a>).
+                </td>
               </tr>
               <tr id="api-isOpen">
                 <td><code>isOpen</code></td>
@@ -1514,7 +1759,9 @@ new Select('#country')</code></pre>
                 <td>
                   <code>wrapper</code> (<code>.select</code> div), <code>el</code> (focusable control:
                   combobox or, in native modes, the select), <code>options</code> (listbox, custom mode),
-                  <code>optionsItems</code> (rendered option <code>li</code>s, custom mode).
+                  <code>optionsItems</code> (rendered option <code>li</code>s, custom mode),
+                  <code>chips</code>
+                  (list of chips, multiple + custom mode).
                 </td>
               </tr>
             </tbody>
@@ -1562,10 +1809,13 @@ new Select('#country')</code></pre>
                 <td><code>boolean</code></td>
                 <td>
                   Selects the enabled option with that value; <code>''</code> (or the placeholder value)
-                  clears. Returns <code>false</code> when no enabled option matches or when
-                  <code>vs:beforechange</code> cancelled it. <code>silent: true</code>: no event.
-                  <code>source: 'agent'</code>: reported as the event <code>source</code> (default
-                  <code>'programmatic'</code>).
+                  clears. With <code>multiple</code>, pass an array to set the whole selection (<code
+                    >[]</code
+                  >
+                  clears). Returns <code>false</code> when a value matches no enabled option, when
+                  <code>maxSelected</code> would be exceeded, or when <code>vs:beforechange</code> cancelled
+                  it. <code>silent: true</code>: no event. <code>source: 'agent'</code>: reported as the event
+                  <code>source</code> (default <code>'programmatic'</code>).
                 </td>
               </tr>
               <tr id="api-clear">
@@ -1573,7 +1823,7 @@ new Select('#country')</code></pre>
                 <td><code>void</code></td>
                 <td>
                   Back to the placeholder, or no selection (<code>selectedIndex = -1</code>) without
-                  placeholder.
+                  placeholder. With <code>multiple</code>, deselects everything.
                 </td>
               </tr>
               <tr id="api-refresh">
@@ -1602,12 +1852,15 @@ new Select('#country')</code></pre>
                 <td><code>SelectSnapshot</code></td>
                 <td>
                   Serializable state for tools and agents (no DOM references): <code>id</code>,
-                  <code>mode</code>, <code>name</code>, <code>value</code>, <code>label</code>,
-                  <code>open</code>, <code>disabled</code>, <code>required</code>, <code>invalid</code>,
-                  <code>loading</code>, <code>query</code> (search text or <code>null</code>),
-                  <code>highlighted</code> (<code>{ value, label }</code> or <code>null</code>) and
-                  <code>options</code> (<code>{ value, label, disabled, selected, group }</code>, without the
-                  placeholder and hidden options).
+                  <code>mode</code>, <code>name</code>, <code>value</code>, <code>values</code>,
+                  <code>label</code>, <code>multiple</code>, <code>open</code>, <code>disabled</code>,
+                  <code>required</code>, <code>invalid</code>, <code>loading</code>,
+                  <code>query</code> (search text or <code>null</code>), <code>highlighted</code> (<code
+                    >{ value, label }</code
+                  >
+                  or <code>null</code>) and <code>options</code> (<code
+                    >{ value, label, disabled, selected, group }</code
+                  >, without the placeholder and hidden options).
                 </td>
               </tr>
             </tbody>
@@ -1865,6 +2118,40 @@ new Select('#country')</code></pre>
                 <td><kbd>Tab</kbd></td>
                 <td>Moves focus</td>
                 <td>Selects the active match, closes, moves focus</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="keyboard-multiple">With <code>multiple</code></h3>
+        <p>Same keys to open and move, with these differences:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>List open</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>Enter</kbd>, <kbd>Space</kbd> (<kbd>Enter</kbd> only with search)</td>
+                <td>Toggles the active option; the list stays open</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd>, <kbd>Alt</kbd> + <kbd>↑</kbd>, <kbd>Esc</kbd></td>
+                <td>Close without changing the selection</td>
+              </tr>
+              <tr>
+                <td>Letters on the closed control</td>
+                <td>Open the list and move to the match (never select)</td>
+              </tr>
+              <tr>
+                <td><kbd>Backspace</kbd> in an empty search input</td>
+                <td>Removes the last selected option</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd> to a chip, <kbd>Enter</kbd> / <kbd>Space</kbd></td>
+                <td>Removes that option</td>
               </tr>
             </tbody>
           </table>
@@ -2249,6 +2536,26 @@ new Select('#country')</code></pre>
                 <td>Native rendering modes</td>
               </tr>
               <tr>
+                <td><code>.is-multiple</code></td>
+                <td>wrapper</td>
+                <td>The select is <code>multiple</code></td>
+              </tr>
+              <tr>
+                <td><code>.select-chips</code></td>
+                <td>list</td>
+                <td>Chips of the selected options (multiple)</td>
+              </tr>
+              <tr>
+                <td><code>.select-chip</code>, <code>.select-chip-label</code></td>
+                <td>chip</td>
+                <td>One chip and its text</td>
+              </tr>
+              <tr>
+                <td><code>.select-chip-remove</code></td>
+                <td>button</td>
+                <td>A chip's remove button</td>
+              </tr>
+              <tr>
                 <td><code>.is-placeholder</code></td>
                 <td>control</td>
                 <td>Showing the placeholder (select-only)</td>
@@ -2321,6 +2628,10 @@ new Select('#country')</code></pre>
                 <td><code>clear</code></td>
                 <td>Clear button</td>
               </tr>
+              <tr>
+                <td><code>chips</code> / <code>chip</code> / <code>chip-remove</code></td>
+                <td>Multiple: list of chips, a chip, its remove button</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -2373,6 +2684,11 @@ new Select('#country')</code></pre>
                 <td><code>data-selected</code></td>
                 <td>item</td>
                 <td>Selected option</td>
+              </tr>
+              <tr>
+                <td><code>data-multiple</code></td>
+                <td>root</td>
+                <td>The select is <code>multiple</code></td>
               </tr>
               <tr>
                 <td><code>data-mode</code></td>

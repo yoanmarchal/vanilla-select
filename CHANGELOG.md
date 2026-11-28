@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3.0 (unreleased)
+
+### Added
+
+- Multiple selection: `<select multiple>` is enhanced instead of throwing. Options are toggled
+  with a click, Enter or Space and the list stays open; the selection is shown as chips with
+  real remove buttons (`.select-chips`, `data-slot="chips"`); Backspace in an empty search
+  input removes the last one. Works with search, remote search (every selected option is
+  kept), `clearable`, `nativeOnTouch` and forms (every value submitted, `required`, `reset`).
+- `values` (every selected value) and `multiple`; `setValue()` takes an array for a multiple
+  select; `clear()` deselects everything.
+- Change details: `values`, `labels` and `previousValues` (in every mode), reason
+  `chip-remove`. `snapshot()` has `values` and `multiple`.
+- Options `maxSelected`, `selectedText`, `removeLabel`, `selectedListLabel`.
+
 ## 2.2.0
 
 ### Added

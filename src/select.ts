@@ -38,6 +38,11 @@ export interface SelectOptions {
   clearLabel?: string
   /** Validation message for a required select whose placeholder has a non-empty value. */
   requiredMessage?: string
+  /**
+   * Delay in ms before filtering while typing (search mode). Default `0` (filter on every
+   * keystroke). Useful for very large lists.
+   */
+  searchDebounce?: number
 }
 
 export interface SelectChangeDetail {
@@ -98,6 +103,7 @@ const DEFAULTS: Required<SelectOptions> = {
     `${count} ${pluralRules && pluralRules.select(count) === 'one' ? 'result' : 'results'}`,
   clearLabel: 'Clear selection',
   requiredMessage: 'Please select an item in the list.',
+  searchDebounce: 0,
 }
 
 // ARIA attributes authored on the native <select> that must follow the visible control
@@ -108,6 +114,55 @@ let warnedHidePlaceholder = false
 const PAGE_STEP = 10
 const TYPEAHEAD_DELAY = 500
 const ANNOUNCE_DELAY = 400
+
+// -----------------------------------------------------------------------------
+// Document listeners shared by all instances of a document
+// -----------------------------------------------------------------------------
+// Each instance needs to know about pointerdown (outside click), focusin (DOM removed
+// without destroy()) and reset (form reset). Installing those on the document once per
+// document, instead of once per instance, keeps pages with many selects cheap: three
+// listeners in total, removed when the last instance of that document is destroyed.
+
+interface DocumentHandlers {
+  pointerdown: (e: PointerEvent) => void
+  focusin: () => void
+  reset: (e: Event) => void
+}
+
+interface DocumentHub {
+  handlers: Map<object, DocumentHandlers>
+  abort: AbortController
+}
+
+const hubs = new WeakMap<Document, DocumentHub>()
+
+const attachToDocument = (doc: Document, owner: object, handlers: DocumentHandlers): void => {
+  let hub = hubs.get(doc)
+  if (!hub) {
+    const created: DocumentHub = { handlers: new Map(), abort: new AbortController() }
+    // snapshot: a handler may destroy its instance (and detach) while we iterate
+    const each = (fn: (h: DocumentHandlers) => void): void => {
+      for (const h of Array.from(created.handlers.values())) fn(h)
+    }
+    const { signal } = created.abort
+    doc.addEventListener('pointerdown', (e) => each((h) => h.pointerdown(e)), { capture: true, signal })
+    doc.addEventListener('focusin', () => each((h) => h.focusin()), { signal })
+    doc.addEventListener('reset', (e) => each((h) => h.reset(e)), { signal })
+    hubs.set(doc, created)
+    hub = created
+  }
+  hub.handlers.set(owner, handlers)
+}
+
+const detachFromDocument = (doc: Document, owner: object): void => {
+  const hub = hubs.get(doc)
+  if (!hub) return
+  hub.handlers.delete(owner)
+  if (hub.handlers.size === 0) {
+    hub.abort.abort()
+    hubs.delete(doc)
+  }
+}
 
 const isPrintableKey = (e: KeyboardEvent): boolean =>
   e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey
@@ -147,6 +202,7 @@ export default class Select {
     timer: undefined,
   }
   private announceTimer: ReturnType<typeof setTimeout> | undefined
+  private searchTimer: ReturnType<typeof setTimeout> | undefined
   private abort: AbortController = new AbortController() // removes every listener at once on destroy()
   private syncing = false
   private destroyed = false
@@ -569,13 +625,12 @@ export default class Select {
       })
     }
 
-    // Close on outside pointer interaction. Also the cleanup point for widgets
-    // whose DOM was removed without destroy() (SPA frameworks): document-level
-    // listeners would otherwise keep the instance and its nodes alive.
-    this.listen(
-      document,
-      'pointerdown',
-      (e) => {
+    // Document-level handlers, shared with the other instances of this document.
+    attachToDocument(select.ownerDocument, this, {
+      // Close on outside pointer interaction. Also the cleanup point for widgets
+      // whose DOM was removed without destroy() (SPA frameworks): the shared
+      // listeners would otherwise keep the instance and its nodes alive.
+      pointerdown: (e) => {
         if (!wrapper.isConnected) {
           this.destroy()
           return
@@ -585,10 +640,14 @@ export default class Select {
         const inside = path.length ? path.includes(wrapper) : wrapper.contains(e.target as Node)
         if (!inside) this.close()
       },
-      true
-    )
-    this.listen(document, 'focusin', () => {
-      if (!wrapper.isConnected) this.destroy()
+      focusin: () => {
+        if (!wrapper.isConnected) this.destroy()
+      },
+      // Form reset happens after the event, so defer the sync. Delegated on the
+      // document so it keeps working if the select moves to another form.
+      reset: (e) => {
+        if (e.target === select.form) setTimeout(() => this.syncFromNative(), 0)
+      },
     })
 
     // Native validation: surface the error on the visible control.
@@ -596,12 +655,6 @@ export default class Select {
       if (this.mode === 'custom') this.customSelect.el.setAttribute('aria-invalid', 'true')
       wrapper.classList.add('is-invalid')
       if (this.mode === 'custom') this.focus()
-    })
-
-    // Form reset happens after the event, so defer the sync. Delegated on the
-    // document so it keeps working if the select moves to another form.
-    this.listen(document, 'reset', (e) => {
-      if (e.target === select.form) setTimeout(() => this.syncFromNative(), 0)
     })
 
     // Options added/removed/changed, or select attributes changed.
@@ -640,7 +693,18 @@ export default class Select {
     this.listen(el, 'keydown', (e) => this.onKeydown(e))
 
     if (this.options.search) {
-      this.listen(el, 'input', () => this.onSearchInput())
+      this.listen(el, 'input', () => {
+        const delay = this.options.searchDebounce
+        if (delay > 0) {
+          clearTimeout(this.searchTimer)
+          this.searchTimer = setTimeout(() => {
+            this.searchTimer = undefined
+            this.onSearchInput()
+          }, delay)
+        } else {
+          this.onSearchInput()
+        }
+      })
     }
 
     const optionFromEvent = (e: Event): HTMLLIElement | null => {
@@ -696,8 +760,26 @@ export default class Select {
     this.setCommonEvents()
   }
 
+  /** Applies a debounced search right away (before a key acts on the filtered list). */
+  private flushSearch(): void {
+    if (this.searchTimer === undefined) return
+    clearTimeout(this.searchTimer)
+    this.searchTimer = undefined
+    this.onSearchInput()
+  }
+
+  /** Drops a debounced search (the list is closing: it must not reopen). */
+  private cancelSearch(): void {
+    clearTimeout(this.searchTimer)
+    this.searchTimer = undefined
+  }
+
   private onKeydown(e: KeyboardEvent): void {
     if (this.isDisabled()) return
+    // printable keys only add text; Escape drops a pending search; every other key
+    // acts on the up-to-date filter result
+    if (e.key === 'Escape') this.cancelSearch()
+    else if (!isPrintableKey(e)) this.flushSearch()
     const { key, altKey } = e
     const search = this.options.search
 
@@ -964,6 +1046,7 @@ export default class Select {
     if (this.usePopover && this.listbox.matches(':popover-open')) this.listbox.hidePopover()
 
     if (this.options.search) {
+      this.cancelSearch()
       this.resetFilter()
       this.restoreSearchText()
     }
@@ -1072,9 +1155,11 @@ export default class Select {
     this.destroyed = true
     this.close()
     this.abort.abort()
+    detachFromDocument(this.originalSelect.ownerDocument, this)
     this.observer?.disconnect()
     clearTimeout(this.typeaheadState.timer)
     clearTimeout(this.announceTimer)
+    this.cancelSearch()
 
     const { wrapper } = this.customSelect
     const select = this.originalSelect

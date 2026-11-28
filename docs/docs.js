@@ -4,6 +4,61 @@
 // lower case without accents ("Besançon" -> "besancon")
 const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
+// --- language: the French page (fr/index.html) gets French UI and component texts
+
+const FR = document.documentElement.lang === 'fr'
+const t = FR
+  ? {
+      scrollableTable: 'Tableau défilant',
+      demoOutput: 'Sortie de la démo',
+      copy: 'Copier',
+      copied: 'Copié',
+      selected: 'Sélectionné',
+      item: 'Élément',
+      country: 'Pays',
+      serverError: 'Erreur serveur',
+      cancelled: 'annulé',
+      destroyed: 'détruit : Select.getInstance(select) === null',
+      addOption: 'ajouter une option + refresh',
+      disable: 'désactiver / activer',
+      submitted: 'envoyé : ',
+      reset: 'formulaire réinitialisé : retour aux valeurs initiales',
+      appended: 'option « XXL » ajoutée au select natif : prise en compte automatiquement',
+      assigned: "select.value = 'l' affecté par le code : l'interface suit, aucun événement émis",
+    }
+  : {
+      scrollableTable: 'Scrollable table',
+      demoOutput: 'Demo output',
+      copy: 'Copy',
+      copied: 'Copied',
+      selected: 'Selected',
+      item: 'Item',
+      country: 'Country',
+      serverError: 'Server error',
+      cancelled: 'cancelled',
+      destroyed: 'destroyed: Select.getInstance(select) === null',
+      addOption: 'add option + refresh',
+      disable: 'disable / enable',
+      submitted: 'submitted: ',
+      reset: 'form reset: back to the initial values',
+      appended: 'option "XXL" appended to the native select: picked up automatically',
+      assigned: 'select.value = "l" assigned from code: the UI follows, no event fired',
+    }
+
+// Every component text in French, used by all the demos of the French page.
+const FR_TEXTS = {
+  noResultsText: 'Aucun résultat',
+  resultsText: (n) => `${n} résultat${n > 1 ? 's' : ''}`,
+  clearLabel: 'Effacer la sélection',
+  requiredMessage: 'Veuillez sélectionner un élément de la liste.',
+  loadingText: 'Chargement…',
+  errorText: 'Impossible de charger les résultats',
+  minQueryText: (min) => `Tapez au moins ${min} caractères`,
+  selectedText: (n) => `${n} sélectionné${n > 1 ? 's' : ''}`,
+  removeLabel: (label) => `Retirer ${label}`,
+  selectedListLabel: 'Sélection',
+}
+
 const $ = (selector, root = document) => root.querySelector(selector)
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
 
@@ -57,7 +112,7 @@ const syncTableFocus = (wrap) => {
   if (wrap.scrollWidth > wrap.clientWidth + 1) {
     wrap.tabIndex = 0
     if (!wrap.hasAttribute('role')) wrap.setAttribute('role', 'region')
-    if (!wrap.hasAttribute('aria-label')) wrap.setAttribute('aria-label', 'Scrollable table')
+    if (!wrap.hasAttribute('aria-label')) wrap.setAttribute('aria-label', t.scrollableTable)
   } else if (wrap.getAttribute('role') === 'region') {
     wrap.removeAttribute('tabindex')
     wrap.removeAttribute('role')
@@ -76,28 +131,28 @@ const syncTableFocus = (wrap) => {
 $$('pre.log').forEach((pre) => {
   pre.setAttribute('role', 'log')
   if (!pre.hasAttribute('aria-live')) pre.setAttribute('aria-live', 'off')
-  pre.setAttribute('aria-label', pre.dataset.label || 'Demo output')
+  pre.setAttribute('aria-label', pre.dataset.label || t.demoOutput)
 })
 
 $$('.code').forEach((block) => {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'copy'
-  button.textContent = 'Copy'
+  button.textContent = t.copy
   button.addEventListener('click', async () => {
     const text = $('code', block).textContent
     try {
       await navigator.clipboard.writeText(text)
-      button.textContent = 'Copied'
+      button.textContent = t.copied
     } catch {
       const range = document.createRange()
       range.selectNodeContents($('code', block))
       const selection = getSelection()
       selection.removeAllRanges()
       selection.addRange(range)
-      button.textContent = 'Selected'
+      button.textContent = t.selected
     }
-    setTimeout(() => (button.textContent = 'Copy'), 1500)
+    setTimeout(() => (button.textContent = t.copy), 1500)
   })
   block.appendChild(button)
 })
@@ -127,7 +182,7 @@ window.docsSelects = instances
 const make = (id, options) => {
   const el = document.getElementById(id)
   if (!el) return null
-  instances[id] = new Select(el, options)
+  instances[id] = new Select(el, FR ? { ...FR_TEXTS, ...options } : options)
   return instances[id]
 }
 
@@ -151,22 +206,29 @@ make('kbd-search-demo', { search: true })
 // local search
 make('search-city', { search: true })
 
+// multiple selection
+make('multi-toppings', { clearable: true, maxSelected: 3 })
+make('multi-search', { search: true, clearable: true })
+{
+  const out = document.getElementById('multi-out')
+  for (const id of ['multi-toppings', 'multi-search']) {
+    document.getElementById(id)?.addEventListener('vs:change', (e) => {
+      if (!out) return
+      const { values, previousValues, reason } = e.detail
+      log(out, `${id}: ${JSON.stringify(previousValues)} → ${JSON.stringify(values)}  (${reason})`)
+    })
+  }
+}
+
 // i18n
-make('i18n-ville', {
-  search: true,
-  clearable: true,
-  noResultsText: 'Aucun résultat',
-  resultsText: (n) => `${n} résultat${n > 1 ? 's' : ''}`,
-  clearLabel: 'Effacer la sélection',
-  requiredMessage: 'Choisissez une ville dans la liste.',
-})
+make('i18n-ville', { ...FR_TEXTS, search: true, clearable: true })
 
 // large list + searchDebounce
 {
   const big = document.getElementById('debounce-big')
   if (big) {
     const frag = document.createDocumentFragment()
-    for (let i = 1; i <= 5000; i++) frag.appendChild(new Option(`Item ${i}`, `item-${i}`))
+    for (let i = 1; i <= 5000; i++) frag.appendChild(new Option(`${t.item} ${i}`, `item-${i}`))
     big.appendChild(frag)
     make('debounce-big', { searchDebounce: 250 })
   }
@@ -232,7 +294,7 @@ for (const [id, options] of [
       count++
       if (requests) requests.textContent = String(count)
       const timer = setTimeout(() => {
-        if (failToggle?.checked) return reject(new Error('Server error'))
+        if (failToggle?.checked) return reject(new Error(t.serverError))
         const q = fold(query)
         resolve(
           CITIES.filter(([, name]) => fold(name).includes(q))
@@ -281,7 +343,7 @@ for (const [id, options] of [
         let detail = ''
         if (d && 'previousValue' in d) {
           detail = `${JSON.stringify(d.previousValue)} → ${JSON.stringify(d.value)}  reason=${d.reason} source=${d.source}`
-          if (e.defaultPrevented) detail += '  (cancelled)'
+          if (e.defaultPrevented) detail += `  (${t.cancelled})`
         } else if (d && 'reason' in d) {
           detail = `reason=${d.reason} source=${d.source}`
         }
@@ -328,7 +390,7 @@ for (const [id, options] of [
             null,
             2
           )
-        : 'destroyed: Select.getInstance(select) === null'
+        : t.destroyed
     }
     const actions = {
       open: () => api.open(),
@@ -339,11 +401,11 @@ for (const [id, options] of [
       "setValue('fr', { source: 'agent' })": () => api.setValue('fr', { source: 'agent' }),
       'value = "de"': () => (api.value = 'de'),
       clear: () => api.clear(),
-      'add option + refresh': () => {
-        el.appendChild(new Option(`Country ${el.options.length}`, `c${el.options.length}`))
+      [t.addOption]: () => {
+        el.appendChild(new Option(`${t.country} ${el.options.length}`, `c${el.options.length}`))
         api.refresh()
       },
-      'disable / enable': () => (el.disabled = !el.disabled),
+      [t.disable]: () => (el.disabled = !el.disabled),
       destroy: () => api.destroy(),
       'new Select()': () => {
         api = make('api-demo', { clearable: true })
@@ -381,9 +443,9 @@ for (const [id, options] of [
     make('form-plan', { search: true })
     form.addEventListener('submit', (e) => {
       e.preventDefault()
-      out.textContent = `submitted: ${new URLSearchParams(new FormData(form)).toString()}`
+      out.textContent = `${t.submitted}${new URLSearchParams(new FormData(form)).toString()}`
     })
-    form.addEventListener('reset', () => (out.textContent = 'form reset: back to the initial values'))
+    form.addEventListener('reset', () => (out.textContent = t.reset))
     document.getElementById('form-toggle-disabled')?.addEventListener('click', () => {
       const plan = document.getElementById('form-plan')
       plan.disabled = !plan.disabled
@@ -391,11 +453,11 @@ for (const [id, options] of [
     document.getElementById('form-add-option')?.addEventListener('click', () => {
       const size = document.getElementById('form-size')
       size.appendChild(new Option('XXL', 'xxl'))
-      out.textContent = 'option "XXL" appended to the native select: picked up automatically'
+      out.textContent = t.appended
     })
     document.getElementById('form-assign')?.addEventListener('click', () => {
       document.getElementById('form-size').value = 'l'
-      out.textContent = 'select.value = "l" assigned from code: the UI follows, no event fired'
+      out.textContent = t.assigned
     })
   }
 }

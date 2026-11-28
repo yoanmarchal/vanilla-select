@@ -160,14 +160,15 @@ focus ring, forced colors and scrollbar tests. Screen reader checks are manual: 
 
 Types live in `types/` (`select.d.ts` for `import`, `select.d.cts` for `require`).
 
-| Command           | What it does                                                               |
-| ----------------- | -------------------------------------------------------------------------- |
-| `pnpm dev`        | Serve the demo (`index.html`) and recompile the Sass on change             |
-| `pnpm watch:js`   | Rebuild the JS on change                                                   |
-| `pnpm test`       | Build, then unit tests (jsdom) and package entry point checks (Node >= 22) |
-| `pnpm test:e2e`   | Browser tests with Playwright: axe, keyboard, forced colors, popover, perf |
-| `pnpm test:types` | Type-check `test/types` against the published declarations                 |
-| `pnpm lint`       | ESLint + Prettier check (`pnpm format` to fix)                             |
+| Command           | What it does                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm dev`        | Serve the demo (`index.html`) and recompile the Sass on change                                      |
+| `pnpm watch:js`   | Rebuild the JS on change                                                                            |
+| `pnpm test`       | Build, then unit tests (jsdom) and package entry point checks (Node >= 22)                          |
+| `pnpm test:e2e`   | Browser tests with Playwright: axe, keyboard, forced colors, popover, perf                          |
+| `pnpm test:types` | Type-check `test/types` against the published declarations                                          |
+| `pnpm lint`       | ESLint + Prettier check (`pnpm format` to fix)                                                      |
+| `pnpm ci:local`   | Run the GitHub Actions workflow locally with [act](https://github.com/nektos/act) (Docker required) |
 
 Browser tests need Playwright browsers (`pnpm exec playwright install`), or run the Chromium
 project on an installed browser: `PW_CHANNEL=chrome pnpm test:e2e --project=chromium`.

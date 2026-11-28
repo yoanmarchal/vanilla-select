@@ -3,7 +3,15 @@ import globals from 'globals'
 
 export default [
   {
-    ignores: ['dist/**', 'css/**', 'public/**', 'node_modules/**', 'test-results/**', 'playwright-report/**'],
+    ignores: [
+      '.pnpm-store/**',
+      'dist/**',
+      'css/**',
+      'public/**',
+      'node_modules/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
   },
   js.configs.recommended,
   {

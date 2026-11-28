@@ -4,6 +4,23 @@
 
 ### Added
 
+- State as `data-*` attributes (`data-open` / `data-closed`, `data-side`, `data-placeholder`,
+  `data-disabled`, `data-invalid`, `data-loading`, `data-highlighted`, `data-selected`,
+  `data-mode`) and a `data-slot` on every part (`root`, `trigger`, `input`, `native`, `list`,
+  `item`, `group`, `group-label`, `empty`, `status`, `clear`), as in headless component
+  libraries. The existing classes are kept.
+- Change details: `vs:change` (and the custom-mode `change`) carry `previousValue`, `reason`
+  (`item-press`, `keyboard-select`, `typeahead`, `clear-press`, `programmatic`…) and `source`
+  (`keyboard`, `mouse`, `touch`, `pen`, `programmatic`, `agent`, `unknown`).
+- `vs:beforechange`, cancelable with `preventDefault()`, before every change (user,
+  `setValue`, `clear`, clear button); `setValue()` returns `false` when cancelled.
+- `vs:open` / `vs:close` detail: `{ open, reason, source }` (was `null`).
+- `setValue()` / `clear()` accept `source: 'agent'` to tag changes made by an agent.
+- `snapshot()`: serializable state (value, label, open, disabled, required, invalid, loading,
+  query, highlighted option, options) for tools and agents.
+- Options `loop` (arrow keys wrap around), `filter` (`'contains'`, `'startsWith'` or a
+  function) and `debug` (log every `vs:*` event with its reason and source).
+
 - Remote search: `loadOptions(query, { signal })` returns the options to show, with
   `minQueryLength`, `loadingText`, `errorText` and `minQueryText`. Previous requests are
   aborted, `aria-busy` and announcements reflect loading and errors, and the selected option

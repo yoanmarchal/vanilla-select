@@ -47,7 +47,7 @@ test('extracted the public surface (guards the completeness test itself)', () =>
   expect(optionNames).toEqual(expect.arrayContaining(['search', 'clearable', 'loadOptions', 'minQueryText']))
   expect(optionNames.length).toBeGreaterThanOrEqual(14)
   expect(memberNames).toEqual(expect.arrayContaining(['new', 'getInstance', 'value', 'setValue', 'destroy']))
-  expect(eventNames).toEqual(['input', 'change', 'vs:change', 'vs:open', 'vs:close'])
+  expect(eventNames).toEqual(['input', 'change', 'vs:beforechange', 'vs:change', 'vs:open', 'vs:close'])
   expect(tokens.length).toBeGreaterThanOrEqual(17)
 })
 
@@ -100,7 +100,7 @@ test('event log demo shows the documented order', async ({ page }) => {
     .split('\n')
     .filter(Boolean)
     .map((line) => line.split(/\s+/)[1])
-  expect(order).toEqual(['input', 'change', 'vs:change'])
+  expect(order).toEqual(['vs:beforechange', 'input', 'change', 'vs:change'])
 })
 
 test('documentation page has no WCAG A/AA violations', async ({ page }) => {

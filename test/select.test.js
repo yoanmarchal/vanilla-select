@@ -692,3 +692,211 @@ test('setValue returns false for a disabled option (same in every mode)', () => 
   assert.equal(instance.setValue('nope'), false)
   assert.equal(instance.setValue('mar'), true)
 })
+
+// --- 2.3: state attributes, change details, beforechange, loop, filter, snapshot, debug ---
+
+test('data-slot parts and data-* state attributes', () => {
+  const wrapper = instance.customSelect.wrapper
+  assert.equal(wrapper.dataset.slot, 'root')
+  assert.equal(wrapper.dataset.mode, 'custom')
+  assert.equal(select.dataset.slot, 'native')
+  assert.equal(combobox.dataset.slot, 'trigger')
+  assert.equal(listbox.dataset.slot, 'list')
+  assert.equal(listbox.querySelector('[role="option"]').dataset.slot, 'item')
+  assert.equal(listbox.querySelector('[role="group"]').dataset.slot, 'group')
+  assert.ok(listbox.querySelector('[data-slot="group-label"]'))
+  assert.ok(listbox.querySelector('[data-value="feb"]').hasAttribute('data-disabled'))
+
+  assert.ok(wrapper.hasAttribute('data-closed') && !wrapper.hasAttribute('data-open'))
+  assert.ok(wrapper.hasAttribute('data-placeholder') && combobox.hasAttribute('data-placeholder'))
+
+  key('ArrowDown')
+  assert.ok(wrapper.hasAttribute('data-open') && combobox.hasAttribute('data-open'))
+  assert.ok(!wrapper.hasAttribute('data-closed'))
+  assert.equal(wrapper.dataset.side, 'bottom')
+  const jan = listbox.querySelector('[data-value="jan"]')
+  assert.ok(jan.hasAttribute('data-highlighted'))
+  key('ArrowDown')
+  assert.ok(!jan.hasAttribute('data-highlighted'))
+  key('Enter')
+  assert.ok(listbox.querySelector('[data-value="mar"]').hasAttribute('data-selected'))
+  assert.ok(!wrapper.hasAttribute('data-placeholder'))
+  assert.ok(wrapper.hasAttribute('data-closed') && wrapper.dataset.side === undefined)
+})
+
+test('data-disabled and data-invalid follow the select', async () => {
+  const wrapper = instance.customSelect.wrapper
+  select.dispatchEvent(new Event('invalid'))
+  assert.ok(wrapper.hasAttribute('data-invalid'))
+  instance.setValue('jan')
+  assert.ok(!wrapper.hasAttribute('data-invalid'))
+  select.disabled = true
+  await new Promise((r) => setTimeout(r, 10))
+  assert.ok(wrapper.hasAttribute('data-disabled') && combobox.hasAttribute('data-disabled'))
+})
+
+test('change details: reason, source and previousValue', () => {
+  instance.destroy()
+  select.setAttribute('data-clearable', '')
+  instance = new Select(select)
+  combobox = instance.customSelect.el
+  listbox = instance.customSelect.options
+  const changes = []
+  const opens = []
+  select.addEventListener('vs:change', (e) =>
+    changes.push([e.detail.reason, e.detail.source, e.detail.previousValue, e.detail.value])
+  )
+  select.addEventListener('vs:open', (e) => opens.push(['open', e.detail.reason, e.detail.source]))
+  select.addEventListener('vs:close', (e) => opens.push(['close', e.detail.reason, e.detail.source]))
+
+  combobox.click() // open by pointer
+  listbox.querySelector('[data-value="jan"]').click()
+  key('ArrowDown')
+  key('ArrowDown')
+  key('Enter')
+  key('a') // typeahead while closed
+  instance.customSelect.wrapper.querySelector('.select-clear').click()
+  instance.setValue('jan')
+  instance.setValue('mar', { source: 'agent' })
+  key('ArrowDown')
+  key('Escape')
+  key('ArrowDown')
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+
+  assert.deepEqual(changes, [
+    ['item-press', 'mouse', '', 'jan'],
+    ['keyboard-select', 'keyboard', 'jan', 'mar'],
+    ['typeahead', 'keyboard', 'mar', 'apr'],
+    ['clear-press', 'mouse', 'apr', ''],
+    ['programmatic', 'programmatic', '', 'jan'],
+    ['programmatic', 'agent', 'jan', 'mar'],
+  ])
+  assert.deepEqual(opens, [
+    ['open', 'trigger-press', 'mouse'],
+    ['close', 'item-select', 'mouse'],
+    ['open', 'keyboard', 'keyboard'],
+    ['close', 'item-select', 'keyboard'],
+    ['open', 'keyboard', 'keyboard'],
+    ['close', 'escape-key', 'keyboard'],
+    ['open', 'keyboard', 'keyboard'],
+    ['close', 'outside-press', 'mouse'], // a pointer event without pointerType: mouse
+  ])
+})
+
+test('vs:beforechange can cancel any change (UI, setValue, clear)', () => {
+  const seen = []
+  let veto = true
+  select.addEventListener('vs:beforechange', (e) => {
+    seen.push([e.detail.value, e.detail.previousValue, e.detail.reason])
+    if (veto) e.preventDefault()
+  })
+  const changed = []
+  select.addEventListener('vs:change', (e) => changed.push(e.detail.value))
+
+  key('ArrowDown')
+  key('Enter') // picks January: cancelled
+  assert.equal(select.value, '')
+  assert.equal(combobox.textContent, '-- pick --')
+  assert.equal(instance.setValue('mar'), false) // cancelled
+  assert.equal(select.value, '')
+
+  veto = false
+  assert.equal(instance.setValue('mar'), true)
+  veto = true
+  instance.clear() // cancelled
+  assert.equal(select.value, 'mar')
+
+  assert.deepEqual(seen, [
+    ['jan', '', 'keyboard-select'],
+    ['mar', '', 'programmatic'],
+    ['mar', '', 'programmatic'],
+    ['', 'mar', 'programmatic'],
+  ])
+  assert.deepEqual(changed, ['mar'])
+})
+
+test('loop: arrows wrap around only when enabled', () => {
+  key('End') // opens on the last option (April)
+  key('ArrowDown')
+  assert.equal(document.getElementById(combobox.getAttribute('aria-activedescendant')).dataset.value, 'apr')
+  key('Escape')
+
+  instance.destroy()
+  instance = new Select(select, { loop: true })
+  combobox = instance.customSelect.el
+  key('End')
+  key('ArrowDown')
+  assert.equal(document.getElementById(combobox.getAttribute('aria-activedescendant')).dataset.value, 'jan')
+  key('ArrowUp')
+  assert.equal(document.getElementById(combobox.getAttribute('aria-activedescendant')).dataset.value, 'apr')
+})
+
+test('filter: startsWith and a custom function', () => {
+  searchSelect({ filter: 'startsWith' })
+  type('ar')
+  assert.deepEqual(visibleLabels(), []) // "March" contains "ar" but does not start with it
+  type('ma')
+  assert.deepEqual(visibleLabels(), ['March'])
+
+  const queries = []
+  searchSelect({
+    filter: (option, query) => {
+      queries.push(query)
+      return option.value.startsWith(query) // match on the value instead of the label
+    },
+  })
+  type(' ap ')
+  assert.deepEqual(visibleLabels(), ['April'])
+  assert.equal(queries[0], 'ap') // trimmed raw text
+})
+
+test('snapshot() returns a serializable state', () => {
+  instance.setValue('mar')
+  key('ArrowDown')
+  const snap = instance.snapshot()
+  assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap) // no DOM references
+  assert.equal(snap.id, 's')
+  assert.equal(snap.mode, 'custom')
+  assert.equal(snap.name, 's')
+  assert.equal(snap.value, 'mar')
+  assert.equal(snap.label, 'March')
+  assert.equal(snap.open, true)
+  assert.equal(snap.required, true)
+  assert.equal(snap.invalid, false)
+  assert.equal(snap.query, null)
+  assert.deepEqual(snap.highlighted, { value: 'mar', label: 'March' }) // opening activates the selected option
+  assert.deepEqual(snap.options, [
+    { value: 'jan', label: 'January', disabled: false, selected: false, group: null },
+    { value: 'feb', label: 'February', disabled: true, selected: false, group: null },
+    { value: 'mar', label: 'March', disabled: false, selected: true, group: null },
+    { value: 'apr', label: 'April', disabled: false, selected: false, group: 'Later' },
+  ])
+})
+
+test('debug: a function receives every vs:* event, true logs with console.debug', () => {
+  const logged = []
+  instance.destroy()
+  instance = new Select(select, { debug: (eventType, detail) => logged.push([eventType, detail.reason]) })
+  combobox = instance.customSelect.el
+  key('ArrowDown')
+  key('Enter')
+  assert.deepEqual(logged, [
+    ['vs:open', 'keyboard'],
+    ['vs:beforechange', 'keyboard-select'],
+    ['vs:change', 'keyboard-select'],
+    ['vs:close', 'item-select'],
+  ])
+
+  const original = console.debug
+  const lines = []
+  console.debug = (...args) => lines.push(args)
+  try {
+    instance.destroy()
+    instance = new Select(select, { debug: true })
+    instance.setValue('apr')
+  } finally {
+    console.debug = original
+  }
+  assert.equal(lines[0][0], '[vanilla-select #s]')
+  assert.equal(lines[0][1], 'vs:beforechange')
+})

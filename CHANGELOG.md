@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0 (unreleased)
+
+### Added
+
+- `searchDebounce` option (ms, default `0`): wait before filtering while typing, useful for very
+  large lists. Enter, arrows and Tab apply the pending filter first; Escape and closing the list
+  drop it.
+
+### Changed
+
+- Document-level listeners (outside click, cleanup of removed widgets, form reset) are shared by
+  all instances of a document: three listeners in total instead of three per select, removed
+  with the last instance. Works per document, so selects inside iframes are handled too.
+
 ## 2.0.1
 
 No change to the public API or behaviour.

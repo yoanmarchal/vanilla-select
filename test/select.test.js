@@ -478,3 +478,93 @@ test('assigning select.value / selectedIndex from code updates the UI without ev
   select.value = 'jan'
   assert.equal(select.value, 'jan')
 })
+
+test('document listeners are shared: 3 for any number of instances, removed with the last one', () => {
+  instance.destroy()
+  // instances left by earlier tests have detached DOM: a pointerdown destroys them
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+
+  const added = []
+  const original = document.addEventListener
+  document.addEventListener = function (type, ...rest) {
+    added.push(type)
+    return original.call(this, type, ...rest)
+  }
+  try {
+    document.body.innerHTML = Array.from(
+      { length: 10 },
+      (_, i) => `<select id="m${i}"><option value="">--</option><option value="a">A</option></select>`
+    ).join('')
+    const many = Array.from({ length: 10 }, (_, i) => new Select(`#m${i}`))
+    assert.deepEqual(added.toSorted(), ['focusin', 'pointerdown', 'reset'])
+
+    // the shared pointerdown still closes the open instance on an outside click
+    many[3].open()
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    assert.equal(many[3].isOpen, false)
+
+    for (const s of many) s.destroy()
+    added.length = 0
+    const again = new Select('#m0') // hub was removed with the last instance: listeners installed again
+    again.destroy()
+    assert.deepEqual(added.toSorted(), ['focusin', 'pointerdown', 'reset'])
+  } finally {
+    document.addEventListener = original
+  }
+})
+
+const searchSelect = (options) => {
+  instance.destroy()
+  select.setAttribute('data-search', '')
+  instance = new Select(select, options)
+  combobox = instance.customSelect.el
+  listbox = instance.customSelect.options
+}
+const type = (text) => {
+  combobox.value = text
+  combobox.dispatchEvent(new Event('input', { bubbles: true }))
+}
+const visibleLabels = () =>
+  [...listbox.querySelectorAll('[role="option"]')].filter((li) => !li.hidden).map((li) => li.textContent)
+
+test('searchDebounce waits before filtering, Enter applies the pending filter first', async () => {
+  searchSelect({ searchDebounce: 200 })
+  type('a')
+  type('ap')
+  assert.equal(instance.isOpen, false) // nothing filtered or opened yet
+  assert.equal(visibleLabels().length, 4)
+
+  key('Enter') // flushes the pending search, then selects its first match
+  assert.equal(select.value, 'apr')
+
+  type('ma')
+  await new Promise((r) => setTimeout(r, 250))
+  assert.equal(instance.isOpen, true)
+  assert.deepEqual(visibleLabels(), ['March'])
+})
+
+test('searchDebounce: Escape and closing drop the pending search', async () => {
+  searchSelect({ searchDebounce: 100 })
+  type('mar')
+  key('Escape') // list still closed: clears the text, cancels the timer
+  await new Promise((r) => setTimeout(r, 150))
+  assert.equal(instance.isOpen, false)
+  assert.equal(combobox.value, '')
+})
+
+test('search: pick A, reopen, pick B updates the value (regression)', () => {
+  searchSelect()
+  type('jan')
+  key('Enter')
+  assert.equal(select.value, 'jan')
+  assert.equal(combobox.value, 'January')
+
+  combobox.click() // reopen
+  assert.equal(instance.isOpen, true)
+  type('apr')
+  key('Enter')
+  assert.equal(select.value, 'apr')
+  assert.equal(combobox.value, 'April')
+  assert.equal(listbox.querySelector('[data-value="jan"]').getAttribute('aria-selected'), 'false')
+  assert.equal(listbox.querySelector('[data-value="apr"]').getAttribute('aria-selected'), 'true')
+})

@@ -38,16 +38,17 @@ visible control (and kept in sync), so help text and error messages reach screen
 
 ### Options
 
-| Option            | Default                                | Description                                                                     |
-| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------- |
-| `search`          | `false`                                | Editable combobox with list filtering (also `data-search`)                      |
-| `clearable`       | `false`                                | Adds a button that resets to the placeholder (also `data-clearable`)            |
-| `native`          | `false`                                | `'auto'`: real `<select>` styled with `appearance: base-select` where supported |
-| `nativeOnTouch`   | `false`                                | Keep the operating system picker on touch devices (`pointer: coarse`)           |
-| `noResultsText`   | `'No results'`                         | Shown when a search matches nothing                                             |
-| `resultsText`     | English plural                         | `(count) => string`, announced to screen readers while filtering (debounced)    |
-| `clearLabel`      | `'Clear selection'`                    | Accessible name of the clear button                                             |
-| `requiredMessage` | `'Please select an item in the list.'` | Validation message for legacy non-empty placeholders                            |
+| Option            | Default                                | Description                                                                                                 |
+| ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `search`          | `false`                                | Editable combobox with list filtering (also `data-search`)                                                  |
+| `clearable`       | `false`                                | Adds a button that resets to the placeholder (also `data-clearable`)                                        |
+| `native`          | `false`                                | `'auto'`: real `<select>` styled with `appearance: base-select` where supported                             |
+| `nativeOnTouch`   | `false`                                | Keep the operating system picker on touch devices (`pointer: coarse`)                                       |
+| `noResultsText`   | `'No results'`                         | Shown when a search matches nothing                                                                         |
+| `resultsText`     | English plural                         | `(count) => string`, announced to screen readers while filtering (debounced)                                |
+| `clearLabel`      | `'Clear selection'`                    | Accessible name of the clear button                                                                         |
+| `requiredMessage` | `'Please select an item in the list.'` | Validation message for legacy non-empty placeholders                                                        |
+| `searchDebounce`  | `0`                                    | Delay (ms) before filtering while typing, for very large lists. Enter/arrows apply the pending filter first |
 
 Translate the texts by passing your own, e.g. in French:
 

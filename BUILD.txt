@@ -1,1 +1,1 @@
-Built from main @ dcbe649. Do not edit by hand: run `pnpm deploy:docs` on main.
+Built from main @ 47d83cf. Do not edit by hand: run `pnpm deploy:docs` on main.

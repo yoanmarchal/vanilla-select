@@ -1,15 +1,25 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
 
 No change to the public API or behaviour.
 
-- Source rewritten in TypeScript (`src/select.ts`, strict). Declarations are now generated from
-  the source instead of being written by hand, so they cannot drift from the code.
-- Build with tsdown (Rolldown + Oxc) instead of Rollup + terser. Published file names are
-  unchanged. Type declarations moved from `types/` to `dist/` (resolved through `exports`).
+### For users
+
+- Type declarations are generated from the TypeScript source, so they always match the code.
+  They now ship in `dist/` (`select.d.ts`, `select.d.cts`) instead of `types/`; imports
+  resolve them through `exports`, nothing to change on your side.
+- `select.min.css` is built with cssnano 9: same rules, declarations keep their source order,
+  and the obsolete `::-moz-placeholder` prefix is gone.
+- JS bundles are built with tsdown (Rolldown + Oxc). File names are unchanged.
+
+### Internal
+
+- Source rewritten in TypeScript (`src/select.ts`, strict).
 - Lint with oxlint and format with oxfmt instead of ESLint and Prettier.
 - The demo and the browser tests use the minified UMD build.
+- Dependencies updated (postcss 8.5, autoprefixer 10.7, pnpm 11.29, GitHub Actions v7).
+- Renovate groups updates: one weekly PR for non-major updates, one for GitHub Actions.
 
 ## 2.0.0
 

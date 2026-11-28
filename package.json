@@ -1,6 +1,6 @@
 {
   "name": "@yoanmarchal/vanilla-select",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Accessible, dependency-free enhancement of the native <select> (WAI-ARIA combobox, keyboard, search).",
   "keywords": [
     "select",

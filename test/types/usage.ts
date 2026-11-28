@@ -58,3 +58,17 @@ s.originalSelect.addEventListener('vs:open', (e) => {
 export const invalid = new Select('#x', { native: true })
 // @ts-expect-error source only accepts 'programmatic' | 'agent'
 s.setValue('x', { source: 'keyboard' })
+
+// <select multiple>
+const multi = new Select('#toppings', {
+  maxSelected: 3,
+  selectedText: (n) => `${n} choisis`,
+  removeLabel: (l) => `Retirer ${l}`,
+})
+const isMultiple: boolean = multi.multiple
+const chosen: string[] = multi.values
+multi.setValue(['cheese', 'ham']) satisfies boolean
+multi.originalSelect.addEventListener('vs:change', (e) => {
+  const added: string[] = e.detail.values.filter((value) => !e.detail.previousValues.includes(value))
+  console.log(added, e.detail.labels, isMultiple, chosen)
+})

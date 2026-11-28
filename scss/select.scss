@@ -173,6 +173,97 @@
   }
 }
 
+// With chips above the control, the wrapper is taller: center the chevron and the clear
+// button on the control (the last line of the wrapper), not on the whole wrapper.
+.select.is-multiple::after,
+.select.is-multiple .select-clear {
+  top: calc(100% - var(--vs-height) / 2);
+}
+
+// <select multiple>: chips for the selected options, above the control. Each has a real
+// remove <button> (keyboard reachable, named by `removeLabel`).
+.select-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0 0 0.375rem;
+  padding: 0;
+  list-style: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.select-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  max-width: 100%;
+  padding-block: 0.125rem;
+  padding-inline: 0.5rem 0.125rem;
+  font-size: 0.875em;
+  line-height: 1.4;
+  color: var(--vs-fg);
+  background-color: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: var(--vs-radius);
+}
+
+.select-chip-label {
+  overflow-wrap: anywhere;
+}
+
+.select-chip-remove {
+  position: relative;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: 0;
+  color: var(--vs-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--vs-radius);
+  cursor: pointer;
+
+  // "×" drawn with borders in currentColor (visible in forced colors)
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.65rem;
+    height: 0;
+    border-top: 2px solid currentColor;
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
+  &::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+
+  &:hover {
+    color: var(--vs-fg);
+    background-color: var(--vs-bg-hover);
+  }
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    color: var(--vs-fg);
+    outline: 2px solid var(--vs-focus);
+    outline-offset: 0;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
 // Clear button: a real <button>, keyboard reachable, named by aria-label.
 .select-clear {
   position: absolute;
@@ -508,8 +599,13 @@
   }
 
   .select-styled:focus-visible,
-  .select-clear:focus-visible {
+  .select-clear:focus-visible,
+  .select-chip-remove:focus-visible {
     outline-color: Highlight;
+  }
+
+  .select-chip {
+    border-color: CanvasText;
   }
 
   .select.is-invalid .select-styled {

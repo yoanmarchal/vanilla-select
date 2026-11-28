@@ -70,6 +70,14 @@ export interface SelectOptions {
    * receives `(type, detail)`. Default `false`.
    */
   debug?: boolean | ((type: string, detail: unknown) => void)
+  /** `<select multiple>`: maximum number of selected options, `0` for no limit. Default `0`. */
+  maxSelected?: number
+  /** `<select multiple>`: text of the select-only control when options are selected. Default `'N selected'`. */
+  selectedText?: (count: number) => string
+  /** `<select multiple>`: accessible name of a chip's remove button. Default `'Remove <label>'`. */
+  removeLabel?: (label: string) => string
+  /** `<select multiple>`: accessible name of the list of chips. Default `'Selected'`. */
+  selectedListLabel?: string
 }
 
 /** Local search matching (see the `filter` option). */
@@ -85,6 +93,7 @@ export type SelectChangeReason =
   | 'tab'
   | 'typeahead'
   | 'clear-press'
+  | 'chip-remove'
   | 'native'
   | 'programmatic'
   | 'trigger-press'
@@ -125,8 +134,14 @@ export interface SelectChangeDetail {
   option: HTMLOptionElement | null
   /** The option's `data-*` attributes (e.g. `data` from `loadOptions`), `{}` when empty. */
   data: Record<string, string>
+  /** Every selected value, in option order (one at most for a single select). */
+  values: string[]
+  /** Labels of the selected options, in the same order as `values`. */
+  labels: string[]
   /** Value before the change. */
   previousValue: string
+  /** Values before the change. */
+  previousValues: string[]
   /** What caused the change. */
   reason: SelectChangeReason
   /** The input that caused it. */
@@ -146,7 +161,10 @@ export interface SelectSnapshot {
   mode: SelectMode
   name: string
   value: string
+  /** Every selected value (`<select multiple>` can have several). */
+  values: string[]
   label: string | null
+  multiple: boolean
   open: boolean
   disabled: boolean
   required: boolean
@@ -171,6 +189,8 @@ export interface SelectElements {
   options: HTMLUListElement | null
   /** Rendered options (custom mode only). */
   optionsItems: NodeListOf<HTMLLIElement> | null
+  /** List of chips for the selected options (`<select multiple>`, custom mode only). */
+  chips: HTMLUListElement | null
 }
 
 declare global {
@@ -220,12 +240,21 @@ const DEFAULTS: Required<SelectOptions> = {
   loop: false,
   filter: 'contains',
   debug: false,
+  maxSelected: 0,
+  selectedText: (count) => `${count} selected`,
+  removeLabel: (label) => `Remove ${label}`,
+  selectedListLabel: 'Selected',
 }
 
 interface Context {
   reason: SelectChangeReason
   source: SelectChangeSource
 }
+
+type SelectSelectionDetail = Pick<
+  SelectChangeDetail,
+  'value' | 'label' | 'option' | 'data' | 'values' | 'labels'
+>
 
 const PROGRAMMATIC: Context = { reason: 'programmatic', source: 'programmatic' }
 
@@ -324,6 +353,8 @@ export default class Select {
   readonly id!: string
   readonly mode!: SelectMode
   readonly customSelect!: SelectElements
+  /** Whether the native select is `multiple`. */
+  readonly multiple!: boolean
 
   private selectedLabel: string | null = null
   private openState = false
@@ -355,6 +386,8 @@ export default class Select {
   private placeholderText = ''
   /** Value rendered last, reported as `previousValue`. */
   private renderedValue = ''
+  /** Values rendered last, reported as `previousValues`. */
+  private renderedValues: string[] = []
 
   /**
    * @param el - a <select> element or a CSS selector matching one
@@ -367,9 +400,6 @@ export default class Select {
       throw new TypeError('Select: expected a <select> element or a selector matching one.')
     }
     const nativeSelect = select as HTMLSelectElement
-    if (nativeSelect.multiple) {
-      throw new TypeError('Select: <select multiple> is not supported.')
-    }
 
     // Initialising the same element twice returns the existing instance
     // instead of building a second widget on top of the first one.
@@ -382,6 +412,7 @@ export default class Select {
     if (this.options.loadOptions) this.options.search = true
 
     this.originalSelect = nativeSelect
+    this.multiple = nativeSelect.multiple
     this.id = nativeSelect.id || `vanilla-select-${++uid}`
     this.mode = this.resolveMode()
     this.customSelect = {
@@ -389,6 +420,7 @@ export default class Select {
       el: nativeSelect,
       options: null,
       optionsItems: null,
+      chips: null,
     }
 
     instances.set(nativeSelect, this)
@@ -402,9 +434,17 @@ export default class Select {
     return instances.get(el) ?? null
   }
 
-  /** Label of the selected option, `null` for the placeholder. */
+  /**
+   * Label of the selected option, `null` for the placeholder. With `<select multiple>`, the
+   * labels of every selected option joined with `', '`.
+   */
   get selected(): string | null {
     return this.selectedLabel
+  }
+
+  /** Every selected value, in option order (`[]` for none; one at most for a single select). */
+  get values(): string[] {
+    return this.selectedOptions().map((o) => o.value)
   }
 
   /** Whether the list is open (custom mode). */
@@ -429,7 +469,8 @@ export default class Select {
     const { search, native, nativeOnTouch } = this.options
     if (search) return 'custom'
     if (nativeOnTouch && matchesMedia('(pointer: coarse)')) return 'os'
-    if (native === 'auto' && cssSupports('appearance', 'base-select')) return 'base-select'
+    // the customizable select does not support `multiple`
+    if (native === 'auto' && !this.multiple && cssSupports('appearance', 'base-select')) return 'base-select'
     return 'custom'
   }
 
@@ -477,6 +518,7 @@ export default class Select {
 
     this.setWrapper()
     this.setStyledSelect()
+    this.setChips()
     this.setStyledOption()
     this.setClearButton()
     this.setPopover()
@@ -491,6 +533,10 @@ export default class Select {
     wrapper.classList.add('select')
     wrapper.dataset.slot = 'root'
     wrapper.dataset.mode = this.mode
+    if (this.multiple) {
+      wrapper.classList.add('is-multiple')
+      flag(wrapper, 'multiple', true)
+    }
     if (this.mode === 'custom') {
       this.originalSelect.dataset.slot = 'native'
       flag(wrapper, 'closed', true)
@@ -560,6 +606,7 @@ export default class Select {
     listbox.classList.add('select-options')
     listbox.dataset.slot = 'list'
     listbox.setAttribute('role', 'listbox')
+    if (this.multiple) listbox.setAttribute('aria-multiselectable', 'true')
     listbox.tabIndex = -1
     const ariaLabel = this.originalSelect.getAttribute('aria-label')
     if (this.labelEl) {
@@ -692,6 +739,44 @@ export default class Select {
     return select.closest('label')
   }
 
+  /** `<select multiple>`: a list of removable chips, before the control. */
+  private setChips(): void {
+    if (!this.multiple) return
+    const chips = document.createElement('ul')
+    chips.classList.add('select-chips')
+    chips.dataset.slot = 'chips'
+    chips.setAttribute('aria-label', this.options.selectedListLabel)
+    chips.hidden = true
+    this.customSelect.el.parentNode?.insertBefore(chips, this.customSelect.el)
+    this.customSelect.chips = chips
+  }
+
+  private renderChips(selected: HTMLOptionElement[]): void {
+    const chips = this.customSelect.chips
+    if (!chips) return
+    const fragment = document.createDocumentFragment()
+    for (const option of selected) {
+      const label = optionLabel(option)
+      const li = document.createElement('li')
+      li.classList.add('select-chip')
+      li.dataset.slot = 'chip'
+      li.dataset.value = option.value
+      const text = document.createElement('span')
+      text.classList.add('select-chip-label')
+      text.textContent = label
+      const remove = document.createElement('button')
+      remove.type = 'button'
+      remove.classList.add('select-chip-remove')
+      remove.dataset.slot = 'chip-remove'
+      remove.setAttribute('aria-label', this.options.removeLabel(label))
+      remove.disabled = this.isDisabled()
+      li.append(text, remove)
+      fragment.appendChild(li)
+    }
+    chips.replaceChildren(fragment)
+    chips.hidden = selected.length === 0
+  }
+
   private setClearButton(): void {
     if (!this.options.clearable) return
     const button = document.createElement('button')
@@ -745,10 +830,12 @@ export default class Select {
       if (this.syncing) return
       // the browser already applied it: reported, but not cancellable
       const previousValue = this.renderedValue
+      const previousValues = this.renderedValues
       this.renderNative()
       this.dispatch('vs:change', {
         ...this.changeDetail(),
         previousValue,
+        previousValues,
         reason: 'native',
         source: 'unknown',
       })
@@ -760,10 +847,11 @@ export default class Select {
 
   private renderNative(): void {
     const select = this.originalSelect
-    const option = select.options[select.selectedIndex]
-    const hasValue = !!option && option !== this.placeholder
-    this.selectedLabel = hasValue && option ? optionLabel(option) : null
+    const selected = this.selectedOptions()
+    const hasValue = selected.length > 0
+    this.selectedLabel = hasValue ? selected.map(optionLabel).join(', ') : null
     this.renderedValue = select.value
+    this.renderedValues = selected.map((o) => o.value)
     this.customSelect.wrapper.classList.toggle('has-value', hasValue)
     flag(this.customSelect.wrapper, 'placeholder', !hasValue)
     flag(select, 'placeholder', !hasValue)
@@ -931,6 +1019,11 @@ export default class Select {
       const index = Number(li.dataset.index)
       if (this.items[index]?.disabled) return
       this.withContext('item-press', e, () => {
+        if (this.multiple) {
+          // multiple: toggle and keep the list open to pick more
+          this.toggleIndex(index)
+          return
+        }
         this.selectIndex(index)
         this.as('item-select', () => this.close())
       })
@@ -965,6 +1058,23 @@ export default class Select {
       if (!this.syncing) this.syncFromNative()
     })
 
+    // Chips: the remove buttons deselect their option.
+    const chips = this.customSelect.chips
+    if (chips) {
+      this.listen(chips, 'click', (e) => {
+        const button = (e.target as Element | null)?.closest?.<HTMLButtonElement>('.select-chip-remove')
+        const chip = button?.closest<HTMLLIElement>('.select-chip')
+        if (!button || !chip || !chips.contains(chip)) return
+        const position = Array.from(chips.children).indexOf(chip)
+        const option = this.selectedOptions().find((o) => o.value === chip.dataset.value)
+        if (!option) return
+        this.withContext('chip-remove', e, () => this.setOptionSelected(option, false))
+        // keep the focus nearby: the next chip, the previous one, or the control
+        const buttons = chips.querySelectorAll<HTMLButtonElement>('.select-chip-remove')
+        ;(buttons[position] ?? buttons[position - 1] ?? this.customSelect.el).focus()
+      })
+    }
+
     this.setCommonEvents()
   }
 
@@ -995,6 +1105,16 @@ export default class Select {
     // (nor submit the form).
     if (key === 'Enter' && this.loadController) {
       e.preventDefault()
+      return
+    }
+
+    // multiple + search: Backspace in an empty input removes the last selected option
+    if (this.multiple && search && key === 'Backspace' && !this.input.value) {
+      const last = this.selectedOptions().at(-1)
+      if (last) {
+        e.preventDefault()
+        this.as('chip-remove', () => this.setOptionSelected(last, false))
+      }
       return
     }
 
@@ -1030,11 +1150,19 @@ export default class Select {
         default:
           if (!search && isPrintableKey(e)) {
             e.preventDefault()
-            this.typeahead(key, { select: true })
+            if (this.multiple) {
+              // never change a multiple selection from a closed control: open and move
+              this.open()
+              this.typeahead(key)
+            } else {
+              this.typeahead(key, { select: true })
+            }
           }
           return
       }
     }
+
+    if (this.multiple && this.onMultipleKeydown(e)) return
 
     switch (key) {
       case 'ArrowDown':
@@ -1089,6 +1217,31 @@ export default class Select {
           this.typeahead(key)
         }
     }
+  }
+
+  /**
+   * Open list of a `<select multiple>`: Enter/Space toggle the active option and keep the
+   * list open; Tab and Alt+Up close without changing anything.
+   * @returns true when the key was handled
+   */
+  private onMultipleKeydown(e: KeyboardEvent): boolean {
+    const { key, altKey } = e
+    if (key === 'Enter' || (key === ' ' && !this.options.search)) {
+      e.preventDefault()
+      if (this.isNavigable(this.activeIndex))
+        this.as('keyboard-select', () => this.toggleIndex(this.activeIndex))
+      return true
+    }
+    if (key === 'Tab') {
+      this.as('tab', () => this.close())
+      return true
+    }
+    if (key === 'ArrowUp' && altKey) {
+      e.preventDefault()
+      this.as('keyboard', () => this.close())
+      return true
+    }
+    return false
   }
 
   // ---------------------------------------------------------------------------
@@ -1168,17 +1321,17 @@ export default class Select {
    */
   private applyRemoteOptions(results: SelectRemoteOption[]): void {
     const select = this.originalSelect
-    const selected = select.options[select.selectedIndex]
-    const keep = selected && selected !== this.placeholder ? selected : null
+    const keep = new Map(this.selectedOptions().map((o) => [o.value, o]))
     const fragment = document.createDocumentFragment()
-    let keptInResults = false
+    const shown = new Set<HTMLOptionElement>()
 
     for (const result of results) {
       const value = String(result.value)
-      if (keep && keep.value === value) {
-        keptInResults = true
-        keep.hidden = false
-        fragment.appendChild(keep)
+      const kept = keep.get(value)
+      if (kept) {
+        shown.add(kept)
+        kept.hidden = false
+        fragment.appendChild(kept)
         continue
       }
       const option = document.createElement('option')
@@ -1187,14 +1340,15 @@ export default class Select {
       for (const [key, val] of Object.entries(result.data ?? {})) option.dataset[key] = String(val)
       fragment.appendChild(option)
     }
-    if (keep && !keptInResults) {
-      keep.hidden = true
-      fragment.appendChild(keep)
+    for (const kept of keep.values()) {
+      if (shown.has(kept)) continue
+      kept.hidden = true
+      fragment.appendChild(kept)
     }
 
     while (select.lastChild && select.lastChild !== this.placeholder) select.lastChild.remove()
     select.appendChild(fragment)
-    if (keep) keep.selected = true
+    for (const kept of keep.values()) kept.selected = true
     // our own change: skip the observer's rebuild
     this.observer?.takeRecords()
 
@@ -1460,12 +1614,80 @@ export default class Select {
 
   /**
    * Selects the option with the given value (`''` or the placeholder value clears).
+   * With `<select multiple>`, pass an array to set the whole selection (`[]` clears).
    * @param opts.silent - don't dispatch events
    * @param opts.source - reported in the events (`'agent'` for changes made by an agent)
-   * @returns whether an option matched (`false` too when `vs:beforechange` was cancelled)
+   * @returns whether it was applied: `false` when a value matches no enabled option, when
+   *   `maxSelected` would be exceeded, or when `vs:beforechange` was cancelled
    */
-  setValue(value: string, { silent = false, source = 'programmatic' }: SelectSetOptions = {}): boolean {
-    return this.withContext('programmatic', source, () => this.applyValue(String(value), silent))
+  setValue(
+    value: string | readonly string[],
+    { silent = false, source = 'programmatic' }: SelectSetOptions = {}
+  ): boolean {
+    return this.withContext('programmatic', source, () => {
+      if (this.multiple) {
+        const list = typeof value === 'string' ? (value === '' ? [] : [value]) : value
+        return this.applyValues(list.map(String), silent)
+      }
+      return this.applyValue(String(typeof value === 'string' ? value : (value[0] ?? '')), silent)
+    })
+  }
+
+  /** `<select multiple>`: sets the exact selection. */
+  private applyValues(wanted: string[], silent: boolean): boolean {
+    const enabled = (o: HTMLOptionElement): boolean =>
+      o !== this.placeholder &&
+      !o.disabled &&
+      !(o.parentElement?.tagName === 'OPTGROUP' && (o.parentElement as HTMLOptGroupElement).disabled)
+    const all = Array.from(this.originalSelect.options)
+    const chosen = new Set<HTMLOptionElement>()
+    for (const value of new Set(wanted)) {
+      const option = all.find((o) => o.value === value && enabled(o))
+      if (!option) return false
+      chosen.add(option)
+    }
+    const max = this.options.maxSelected
+    if (max > 0 && chosen.size > max) return false
+    // keep option order, whatever the order of `wanted`
+    return this.applySelection(this.inOptionOrder(chosen), silent)
+  }
+
+  private inOptionOrder(options: Set<HTMLOptionElement>): HTMLOptionElement[] {
+    return Array.from(this.originalSelect.options).filter((o) => options.has(o))
+  }
+
+  /** Applies `next` as the whole selection of a `<select multiple>`, with events. */
+  private applySelection(next: HTMLOptionElement[], silent: boolean): boolean {
+    const current = this.selectedOptions()
+    const changed = current.length !== next.length || current.some((o, i) => o !== next[i])
+    if (!changed) return true
+    if (!silent && !this.beforeChange(next)) return false
+    const previous = this.previousState()
+    const keep = new Set(next)
+    for (const option of Array.from(this.originalSelect.options)) option.selected = keep.has(option)
+    this.syncFromNative()
+    this.clearInvalid()
+    if (!silent) this.emitChange(previous)
+    return true
+  }
+
+  /** `<select multiple>`: selects or deselects one option. */
+  private setOptionSelected(option: HTMLOptionElement, selected: boolean): boolean {
+    const current = this.selectedOptions()
+    if (selected === current.includes(option)) return true
+    const max = this.options.maxSelected
+    if (selected && max > 0 && current.length >= max) return false
+    const next = selected
+      ? this.inOptionOrder(new Set([...current, option]))
+      : current.filter((o) => o !== option)
+    return this.applySelection(next, false)
+  }
+
+  /** `<select multiple>`: toggles the item at `index`. */
+  private toggleIndex(index: number): boolean {
+    const item = this.items[index]
+    if (!item || item.disabled) return false
+    return this.setOptionSelected(item.option, !item.option.selected)
   }
 
   private applyValue(wanted: string, silent: boolean): boolean {
@@ -1483,11 +1705,11 @@ export default class Select {
       )
       if (!option) return false
       const changed = !option.selected
-      if (changed && !silent && !this.beforeChange(option)) return false
-      const previousValue = this.renderedValue
+      if (changed && !silent && !this.beforeChange([option])) return false
+      const previous = this.previousState()
       option.selected = true
       this.renderNative()
-      if (changed && !silent) this.emitChange(previousValue)
+      if (changed && !silent) this.emitChange(previous)
       return true
     }
 
@@ -1509,12 +1731,13 @@ export default class Select {
   }
 
   private applyClear(silent: boolean): boolean {
+    if (this.multiple) return this.applySelection([], silent)
     const select = this.originalSelect
     const before = select.selectedIndex
     const target = this.placeholder
     const changes = target ? !target.selected : before !== -1
-    if (changes && !silent && !this.beforeChange(target)) return false
-    const previousValue = this.renderedValue
+    if (changes && !silent && !this.beforeChange([])) return false
+    const previous = this.previousState()
     if (this.placeholder) this.placeholder.selected = true
     else select.selectedIndex = -1
 
@@ -1524,7 +1747,7 @@ export default class Select {
     } else {
       this.renderNative()
     }
-    if (!silent && select.selectedIndex !== before) this.emitChange(previousValue)
+    if (!silent && select.selectedIndex !== before) this.emitChange(previous)
     return true
   }
 
@@ -1585,17 +1808,25 @@ export default class Select {
     if (!item || item.disabled) return false
 
     const changed = !item.option.selected
-    if (changed && !silent && !this.beforeChange(item.option)) return false
-    const previousValue = this.renderedValue
+    if (changed && !silent && !this.beforeChange([item.option])) return false
+    const previous = this.previousState()
     item.option.selected = true
     this.render(index)
+    this.clearInvalid()
 
+    if (changed && !silent) this.emitChange(previous)
+    return true
+  }
+
+  private clearInvalid(): void {
     this.customSelect.el.removeAttribute('aria-invalid')
     this.customSelect.wrapper.classList.remove('is-invalid')
     flag(this.customSelect.wrapper, 'invalid', false)
+  }
 
-    if (changed && !silent) this.emitChange(previousValue)
-    return true
+  /** Selected options, in option order, without the placeholder. */
+  private selectedOptions(): HTMLOptionElement[] {
+    return Array.from(this.originalSelect.options).filter((o) => o.selected && o !== this.placeholder)
   }
 
   private syncFromNative(): void {
@@ -1603,9 +1834,49 @@ export default class Select {
       this.renderNative()
       return
     }
+    if (this.multiple) {
+      this.renderMultiple()
+      return
+    }
     const selectedOption = this.originalSelect.options[this.originalSelect.selectedIndex]
     const index = this.items.findIndex((item) => item.option === selectedOption)
     this.render(index)
+  }
+
+  /** Reflects the selection of a `<select multiple>` in the custom UI. */
+  private renderMultiple(): void {
+    const selected = this.selectedOptions()
+    const count = selected.length
+    const max = this.options.maxSelected
+    const full = max > 0 && count >= max
+    for (const item of this.items) {
+      const on = item.option.selected
+      item.li.setAttribute('aria-selected', String(on))
+      flag(item.li, 'selected', on)
+      // at the limit, options that are not selected cannot be picked
+      const blocked = item.disabled || (full && !on)
+      if (blocked) item.li.setAttribute('aria-disabled', 'true')
+      else item.li.removeAttribute('aria-disabled')
+      flag(item.li, 'disabled', blocked)
+    }
+
+    this.selectedLabel = count ? selected.map(optionLabel).join(', ') : null
+    this.renderedValue = this.originalSelect.value
+    this.renderedValues = selected.map((o) => o.value)
+    this.customSelect.wrapper.classList.toggle('has-value', count > 0)
+    flag(this.customSelect.wrapper, 'placeholder', count === 0)
+    flag(this.customSelect.el, 'placeholder', count === 0)
+    if (this.clearButton) this.clearButton.hidden = count === 0
+    this.renderChips(selected)
+
+    if (this.options.search) {
+      if (!this.isOpen) this.restoreSearchText()
+    } else {
+      const { el } = this.customSelect
+      el.textContent = count ? this.options.selectedText(count) : this.placeholderText
+      el.classList.toggle('is-placeholder', count === 0)
+    }
+    this.updateValidity()
   }
 
   private syncDisabled(): void {
@@ -1613,6 +1884,9 @@ export default class Select {
     this.customSelect.wrapper.classList.toggle('is-disabled', disabled)
     flag(this.customSelect.wrapper, 'disabled', disabled)
     if (this.clearButton) this.clearButton.disabled = disabled
+    this.customSelect.chips
+      ?.querySelectorAll<HTMLButtonElement>('.select-chip-remove')
+      .forEach((button) => (button.disabled = disabled))
     if (this.mode !== 'custom') return
 
     const { el } = this.customSelect
@@ -1686,7 +1960,8 @@ export default class Select {
   }
 
   private restoreSearchText(): void {
-    this.input.value = this.selected ?? ''
+    // multiple: the chips show the selection, the input is only for searching
+    this.input.value = this.multiple ? '' : (this.selected ?? '')
   }
 
   private clearSearch(): void {
@@ -1722,33 +1997,36 @@ export default class Select {
     }, ANNOUNCE_DELAY)
   }
 
-  private changeDetail(): Pick<SelectChangeDetail, 'value' | 'label' | 'option' | 'data'> {
-    const select = this.originalSelect
-    return { ...this.detailFor(select.options[select.selectedIndex] ?? null), value: select.value }
+  private changeDetail(): SelectSelectionDetail {
+    return { ...this.detailOf(this.selectedOptions()), value: this.originalSelect.value }
   }
 
-  /** Details of the option `option` (or of the placeholder/no selection for `null`). */
-  private detailFor(
-    option: HTMLOptionElement | null
-  ): Pick<SelectChangeDetail, 'value' | 'label' | 'option' | 'data'> {
-    if (!option || option === this.placeholder)
-      return { value: option ? option.value : '', label: '', option: null, data: {} }
+  /** Details of a selection (`[]` for the placeholder / no selection). */
+  private detailOf(selected: HTMLOptionElement[]): SelectSelectionDetail {
+    const first = selected[0] ?? null
     return {
-      value: option.value,
-      label: optionLabel(option),
-      option,
-      data: { ...option.dataset } as Record<string, string>,
+      // a single select on its placeholder reports the placeholder value ('' or legacy 'hide')
+      value: first ? first.value : this.multiple ? '' : (this.placeholder?.value ?? ''),
+      label: first ? optionLabel(first) : '',
+      option: first,
+      data: first ? ({ ...first.dataset } as Record<string, string>) : {},
+      values: selected.map((o) => o.value),
+      labels: selected.map(optionLabel),
     }
   }
 
+  private previousState(): { previousValue: string; previousValues: string[] } {
+    return { previousValue: this.renderedValue, previousValues: this.renderedValues }
+  }
+
   /**
-   * Dispatches the cancelable `vs:beforechange` for a change to `option`.
+   * Dispatches the cancelable `vs:beforechange` for a change to the selection `next`.
    * @returns false when a listener called `preventDefault()`
    */
-  private beforeChange(option: HTMLOptionElement | null): boolean {
+  private beforeChange(next: HTMLOptionElement[]): boolean {
     const detail: SelectChangeDetail = {
-      ...this.detailFor(option),
-      previousValue: this.renderedValue,
+      ...this.detailOf(next),
+      ...this.previousState(),
       ...this.currentContext,
     }
     return this.dispatch('vs:beforechange', detail, { cancelable: true })
@@ -1758,8 +2036,8 @@ export default class Select {
    * Programmatic or custom-UI selection: dispatch what a user change on a native
    * <select> would (`input`, `change`), plus `vs:change` with details.
    */
-  private emitChange(previousValue: string): void {
-    const detail: SelectChangeDetail = { ...this.changeDetail(), previousValue, ...this.currentContext }
+  private emitChange(previous: { previousValue: string; previousValues: string[] }): void {
+    const detail: SelectChangeDetail = { ...this.changeDetail(), ...previous, ...this.currentContext }
     this.syncing = true
     try {
       this.originalSelect.dispatchEvent(new Event('input', { bubbles: true }))
@@ -1805,7 +2083,9 @@ export default class Select {
       mode: this.mode,
       name: select.name,
       value: select.value,
+      values: this.values,
       label: this.selected,
+      multiple: this.multiple,
       open: this.isOpen,
       disabled: select.disabled,
       required: select.required,

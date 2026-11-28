@@ -151,6 +151,20 @@ make('kbd-search-demo', { search: true })
 // local search
 make('search-city', { search: true })
 
+// multiple selection
+make('multi-toppings', { clearable: true, maxSelected: 3 })
+make('multi-search', { search: true, clearable: true })
+{
+  const out = document.getElementById('multi-out')
+  for (const id of ['multi-toppings', 'multi-search']) {
+    document.getElementById(id)?.addEventListener('vs:change', (e) => {
+      if (!out) return
+      const { values, previousValues, reason } = e.detail
+      log(out, `${id}: ${JSON.stringify(previousValues)} → ${JSON.stringify(values)}  (${reason})`)
+    })
+  }
+}
+
 // i18n
 make('i18n-ville', {
   search: true,

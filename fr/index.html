@@ -1,0 +1,3132 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vanilla Select – Documentation</title>
+    <meta
+      name="description"
+      content="Amélioration accessible et sans dépendance du select natif : utilisation, options, événements, API, thèmes et exemples."
+    />
+    <link rel="alternate" hreflang="en" href="../index.html" />
+    <link rel="alternate" hreflang="fr" href="index.html" />
+    <link rel="stylesheet" href="../css/select.css" />
+    <link rel="stylesheet" href="../docs/docs.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Aller au contenu</a>
+    <div class="layout">
+      <aside class="sidebar">
+        <a class="brand" href="#top">Vanilla Select</a>
+        <span class="version">@yoanmarchal/vanilla-select</span>
+        <nav class="lang-switch" aria-label="Langue">
+          <a href="../index.html" hreflang="en" lang="en">English</a>
+          <a href="index.html" aria-current="page">Français</a>
+        </nav>
+        <div class="theme-switch" role="group" aria-label="Thème de la page">
+          <button type="button" data-theme="system" aria-pressed="true">Système</button>
+          <button type="button" data-theme="light" aria-pressed="false">Clair</button>
+          <button type="button" data-theme="dark" aria-pressed="false">Sombre</button>
+        </div>
+        <details class="toc" open>
+          <summary>Sommaire</summary>
+          <nav aria-label="Documentation">
+            <ol>
+              <li><a href="#introduction">Introduction</a></li>
+              <li>
+                <a href="#installation">Installation</a>
+                <ol>
+                  <li><a href="#install-bundler">Avec un bundler</a></li>
+                  <li><a href="#install-cdn">Depuis un CDN</a></li>
+                  <li><a href="#install-commonjs">CommonJS</a></li>
+                  <li><a href="#package-files">Fichiers du paquet</a></li>
+                </ol>
+              </li>
+              <li><a href="#quick-start">Démarrage rapide</a></li>
+              <li>
+                <a href="#markup">Balisage</a>
+                <ol>
+                  <li><a href="#markup-placeholder">Placeholder</a></li>
+                  <li><a href="#markup-label">Libellé et aide</a></li>
+                  <li><a href="#markup-groups">Groupes, désactivées, masquées</a></li>
+                  <li><a href="#markup-attributes">Attributs data</a></li>
+                </ol>
+              </li>
+              <li><a href="#options">Options</a></li>
+              <li><a href="#modes">Modes de rendu</a></li>
+              <li><a href="#search">Recherche</a></li>
+              <li><a href="#remote-search">Recherche distante</a></li>
+              <li><a href="#multiple">Sélection multiple</a></li>
+              <li><a href="#i18n">Textes et traduction</a></li>
+              <li><a href="#events">Événements</a></li>
+              <li>
+                <a href="#api">API</a>
+                <ol>
+                  <li><a href="#api-constructor">Constructeur</a></li>
+                  <li><a href="#api-properties">Propriétés</a></li>
+                  <li><a href="#api-methods">Méthodes</a></li>
+                </ol>
+              </li>
+              <li><a href="#forms">Formulaires</a></li>
+              <li><a href="#keyboard">Clavier et souris</a></li>
+              <li><a href="#accessibility">Accessibilité</a></li>
+              <li>
+                <a href="#theming">Style et thèmes</a>
+                <ol>
+                  <li><a href="#tokens">Propriétés personnalisées CSS</a></li>
+                  <li><a href="#dark-mode">Mode sombre</a></li>
+                  <li><a href="#structure">Structure du DOM</a></li>
+                  <li><a href="#classes">Classes</a></li>
+                  <li><a href="#state-attributes">Attributs d'état et slots</a></li>
+                  <li><a href="#rtl">Droite à gauche</a></li>
+                </ol>
+              </li>
+              <li><a href="#positioning">Positionnement</a></li>
+              <li><a href="#lifecycle">Cycle de vie et frameworks</a></li>
+              <li><a href="#typescript">TypeScript</a></li>
+              <li><a href="#browser-support">Navigateurs pris en charge</a></li>
+              <li><a href="#migration">Migrer depuis la 1.x</a></li>
+              <li><a href="#troubleshooting">Dépannage</a></li>
+              <li><a href="#examples">Exemples</a></li>
+            </ol>
+          </nav>
+        </details>
+      </aside>
+
+      <main id="main" tabindex="-1">
+        <h1 id="top">Vanilla Select</h1>
+        <p class="lead">
+          Amélioration accessible et sans dépendance du <code>&lt;select&gt;</code> natif : un combobox
+          WAI-ARIA entièrement utilisable au clavier, avec recherche optionnelle (locale ou distante), qui
+          conserve le comportement natif des formulaires.
+        </p>
+
+        <!-- ================================================================= -->
+        <h2 id="introduction">
+          Introduction <a class="anchor" href="#introduction" aria-label="Lien vers Introduction">#</a>
+        </h2>
+        <p>
+          Vanilla Select transforme un <code>&lt;select&gt;</code> existant en un contrôle stylé et
+          accessible. L'élément natif <strong>reste dans la page</strong> (masqué visuellement) et demeure la
+          source de vérité : l'envoi du formulaire, la validation <code>required</code>,
+          <code>form.reset()</code>, <code>disabled</code> et <code>select.value</code> fonctionnent
+          exactement comme avec un select classique.
+        </p>
+        <ul>
+          <li>Aucune dépendance, environ 6 ko minifiés et compressés en gzip (JS) plus 2 ko de CSS.</li>
+          <li>
+            Motif combobox WAI-ARIA : <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Home</kbd>/<kbd>End</kbd>, saisie rapide
+            (typeahead), annonces pour les lecteurs d'écran.
+          </li>
+          <li>Recherche dans les options, ou recherche distante avec <code>loadOptions</code>.</li>
+          <li>
+            Rendu natif optionnel avec le select personnalisable (<code>appearance: base-select</code>).
+          </li>
+          <li>
+            Thèmes via des propriétés personnalisées CSS, mode sombre, couleurs forcées et prise en charge de
+            l'écriture de droite à gauche.
+          </li>
+          <li>Déclarations TypeScript incluses ; builds ESM, CommonJS et UMD.</li>
+          <li>Sélection multiple (<code>&lt;select multiple&gt;</code>) avec des puces.</li>
+        </ul>
+        <p>
+          Cette page est la documentation <em>et</em> le terrain de jeu de développement : chaque démo
+          ci-dessous utilise le build courant (<code>pnpm dev</code>). Les démos de cette version française
+          passent aussi les textes du composant en français.
+        </p>
+
+        <!-- ================================================================= -->
+        <h2 id="installation">
+          Installation <a class="anchor" href="#installation" aria-label="Lien vers Installation">#</a>
+        </h2>
+
+        <h3 id="install-bundler">Avec un bundler</h3>
+        <div class="code">
+          <span class="lang">sh</span>
+          <pre><code>npm install @yoanmarchal/vanilla-select
+# ou : pnpm add @yoanmarchal/vanilla-select / yarn add @yoanmarchal/vanilla-select</code></pre>
+        </div>
+        <div class="code">
+          <span class="lang">js</span>
+          <pre><code>import Select from '@yoanmarchal/vanilla-select'
+import '@yoanmarchal/vanilla-select/style.css'
+
+new Select('#country')</code></pre>
+        </div>
+        <p>
+          Le paquet n'a aucun effet de bord à l'import (il ne touche pas au DOM avant l'appel à
+          <code>new Select()</code>) : on peut donc l'importer sans risque dans du code rendu côté serveur.
+        </p>
+
+        <h3 id="install-cdn">Depuis un CDN</h3>
+        <p>Le build UMD expose une variable globale <code>Select</code> :</p>
+        <div class="code">
+          <span class="lang">html</span>
+          <pre><code>&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@yoanmarchal/vanilla-select@2/dist/select.min.css"&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/@yoanmarchal/vanilla-select@2/dist/select.umd.min.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  document.querySelectorAll('select').forEach((el) =&gt; new Select(el))
+&lt;/script&gt;</code></pre>
+        </div>
+        <p>
+          Les mêmes fichiers sont disponibles sur unpkg
+          (<code>https://unpkg.com/@yoanmarchal/vanilla-select@2/…</code>). En production, figez une version
+          exacte (par exemple <code>@2.2.0</code>).
+        </p>
+
+        <h3 id="install-commonjs">CommonJS</h3>
+        <div class="code">
+          <span class="lang">js</span>
+          <pre><code>const Select = require('@yoanmarchal/vanilla-select') // la classe elle-même, sans .default</code></pre>
+        </div>
+
+        <h3 id="package-files">Fichiers du paquet</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Import / fichier</th>
+                <th>Contenu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>@yoanmarchal/vanilla-select</code> (<code>import</code>)</td>
+                <td><code>dist/select.esm.js</code>, types <code>dist/select.d.ts</code></td>
+              </tr>
+              <tr>
+                <td><code>@yoanmarchal/vanilla-select</code> (<code>require</code>)</td>
+                <td><code>dist/select.cjs</code>, types <code>dist/select.d.cts</code></td>
+              </tr>
+              <tr>
+                <td><code>@yoanmarchal/vanilla-select/style.css</code></td>
+                <td><code>dist/select.min.css</code></td>
+              </tr>
+              <tr>
+                <td><code>dist/select.umd.js</code> / <code>dist/select.umd.min.js</code></td>
+                <td>Build UMD pour les balises <code>&lt;script&gt;</code> (globale <code>Select</code>)</td>
+              </tr>
+              <tr>
+                <td><code>*.map</code></td>
+                <td>Source maps pour chaque fichier JS</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="quick-start">
+          Démarrage rapide
+          <a class="anchor" href="#quick-start" aria-label="Lien vers Démarrage rapide">#</a>
+        </h2>
+        <p>Écrivez un <code>&lt;select&gt;</code> classique avec son libellé, puis créez une instance :</p>
+        <div class="code">
+          <span class="lang">html</span>
+          <pre><code>&lt;label for="qs-fruit"&gt;Fruit&lt;/label&gt;
+&lt;select id="qs-fruit" name="fruit"&gt;
+  &lt;option value=""&gt;Choisissez un fruit&lt;/option&gt;
+  &lt;option value="apple"&gt;Pomme&lt;/option&gt;
+  &lt;option value="banana"&gt;Banane&lt;/option&gt;
+  &lt;option value="cherry"&gt;Cerise&lt;/option&gt;
+&lt;/select&gt;
+
+&lt;script type="module"&gt;
+  import Select from '@yoanmarchal/vanilla-select'
+  new Select('#qs-fruit')
+&lt;/script&gt;</code></pre>
+        </div>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="qs-fruit">Fruit</label>
+              <select id="qs-fruit" name="fruit">
+                <option value="">Choisissez un fruit</option>
+                <option value="apple">Pomme</option>
+                <option value="banana">Banane</option>
+                <option value="cherry">Cerise</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="markup">Balisage <a class="anchor" href="#markup" aria-label="Lien vers Balisage">#</a></h2>
+        <p>
+          Tout est lu depuis l'élément natif : options, groupes, libellés, <code>disabled</code>,
+          <code>required</code>, texte d'aide. Les options ne se configurent pas en JavaScript.
+        </p>
+        <div class="note">
+          <p>
+            <code>&lt;select multiple&gt;</code> est pris en charge : voir
+            <a href="#multiple">Sélection multiple</a>.
+          </p>
+        </div>
+
+        <h3 id="markup-placeholder">Placeholder</h3>
+        <p>La <strong>première</strong> option sert de placeholder quand :</p>
+        <ul>
+          <li>sa <code>value</code> est vide (<code>value=""</code>), la forme recommandée ; ou</li>
+          <li>elle porte l'attribut <code>hidden</code> ; ou</li>
+          <li>
+            sa valeur vaut <code>"hide"</code> (convention héritée de la 1.x, dépréciée : un avertissement est
+            affiché une fois dans la console).
+          </li>
+        </ul>
+        <p>Le placeholder :</p>
+        <ul>
+          <li>est affiché (atténué) tant que rien n'est sélectionné, et n'apparaît pas comme un choix ;</li>
+          <li>
+            est la valeur à laquelle reviennent <code>clear()</code>, le bouton d'effacement et
+            <code>setValue('')</code> ;
+          </li>
+          <li>
+            fait fonctionner <code>required</code> nativement quand sa valeur est vide. Avec une ancienne
+            valeur non vide, le composant définit un message de validité personnalisé (<a
+              href="#option-requiredMessage"
+              ><code>requiredMessage</code></a
+            >) pour empêcher l'envoi du formulaire.
+          </li>
+        </ul>
+        <p>Sans placeholder, la première option active est sélectionnée, comme avec un select natif.</p>
+
+        <h3 id="markup-label">Libellé et texte d'aide</h3>
+        <ul>
+          <li>
+            Le nom accessible vient de <code>&lt;label for="…"&gt;</code>, d'un
+            <code>&lt;label&gt;</code> englobant, ou d'un <code>aria-label</code> sur le select. Un clic sur
+            le libellé donne le focus au contrôle.
+          </li>
+          <li>
+            <code>aria-describedby</code> et <code>aria-errormessage</code> posés sur le select sont recopiés
+            sur le contrôle visible et restent synchronisés quand vous les modifiez.
+          </li>
+          <li><code>required</code> est exposé via <code>aria-required</code>.</li>
+        </ul>
+
+        <h3 id="markup-groups">Groupes, options désactivées et masquées</h3>
+        <ul>
+          <li><code>&lt;optgroup label="…"&gt;</code> devient un groupe nommé dans la liste.</li>
+          <li>
+            Les options <code>disabled</code> (ou celles d'un <code>optgroup</code> désactivé) sont barrées,
+            ignorées par le clavier et ne peuvent pas être sélectionnées.
+          </li>
+          <li>Les options <code>hidden</code> ne sont pas listées (elles restent dans le select natif).</li>
+          <li><code>disabled</code> sur le select désactive tout le contrôle.</li>
+        </ul>
+        <div class="code">
+          <span class="lang">html</span>
+          <pre><code>&lt;label for="mk-country"&gt;Pays&lt;/label&gt;
+&lt;select id="mk-country" name="country" required aria-describedby="mk-country-help"&gt;
+  &lt;option value=""&gt;Choisissez un pays&lt;/option&gt;
+  &lt;optgroup label="Europe"&gt;
+    &lt;option value="fr"&gt;France&lt;/option&gt;
+    &lt;option value="de"&gt;Allemagne&lt;/option&gt;
+    &lt;option value="it" disabled&gt;Italie (indisponible)&lt;/option&gt;
+  &lt;/optgroup&gt;
+  &lt;optgroup label="Amériques"&gt;
+    &lt;option value="ca"&gt;Canada&lt;/option&gt;
+    &lt;option value="us"&gt;États-Unis&lt;/option&gt;
+  &lt;/optgroup&gt;
+&lt;/select&gt;
+&lt;p id="mk-country-help"&gt;Destination du colis.&lt;/p&gt;</code></pre>
+        </div>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="mk-country">Pays</label>
+              <select id="mk-country" name="country" required aria-describedby="mk-country-help">
+                <option value="">Choisissez un pays</option>
+                <optgroup label="Europe">
+                  <option value="fr">France</option>
+                  <option value="de">Allemagne</option>
+                  <option value="it" disabled>Italie (indisponible)</option>
+                </optgroup>
+                <optgroup label="Amériques">
+                  <option value="ca">Canada</option>
+                  <option value="us">États-Unis</option>
+                </optgroup>
+              </select>
+              <p id="mk-country-help" class="help">Destination du colis.</p>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="markup-attributes">Attributs data</h3>
+        <p>Deux options peuvent être activées depuis le balisage, sans options JavaScript :</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Attribut</th>
+                <th>Équivaut à</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>data-search</code></td>
+                <td><code>{ search: true }</code></td>
+              </tr>
+              <tr>
+                <td><code>data-clearable</code></td>
+                <td><code>{ clearable: true }</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Un attribut active l'option même si les options JavaScript indiquent <code>false</code>.</p>
+
+        <!-- ================================================================= -->
+        <h2 id="options">Options <a class="anchor" href="#options" aria-label="Lien vers Options">#</a></h2>
+        <p>
+          Passez un objet en second argument du constructeur. Toutes les options sont facultatives. Valeurs
+          par défaut :
+        </p>
+        <div class="code">
+          <span class="lang">js</span>
+          <pre><code>new Select(element, {
+  search: false,
+  clearable: false,
+  native: false,
+  nativeOnTouch: false,
+  searchDebounce: 0,
+  loadOptions: null,
+  minQueryLength: 1,
+  noResultsText: 'No results',
+  resultsText: (count) =&gt; `${count} ${count === 1 ? 'result' : 'results'}`,
+  clearLabel: 'Clear selection',
+  requiredMessage: 'Please select an item in the list.',
+  loadingText: 'Loading…',
+  errorText: 'Could not load results',
+  minQueryText: (min) =&gt; `Type at least ${min} characters`,
+  loop: false,
+  filter: 'contains',
+  debug: false,
+  maxSelected: 0,
+  selectedText: (count) =&gt; `${count} selected`,
+  removeLabel: (label) =&gt; `Remove ${label}`,
+  selectedListLabel: 'Selected',
+})</code></pre>
+        </div>
+        <p>
+          Les textes par défaut sont en anglais ; la section <a href="#i18n">Textes et traduction</a> donne
+          leur version française complète.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Type</th>
+                <th>Défaut</th>
+                <th>Résumé</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a href="#option-search"><code>search</code></a>
+                </td>
+                <td><code>boolean</code></td>
+                <td><code>false</code></td>
+                <td>Combobox éditable qui filtre les options</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-clearable"><code>clearable</code></a>
+                </td>
+                <td><code>boolean</code></td>
+                <td><code>false</code></td>
+                <td>Bouton pour revenir au placeholder</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-native"><code>native</code></a>
+                </td>
+                <td><code>false | 'auto'</code></td>
+                <td><code>false</code></td>
+                <td>
+                  Vrai <code>&lt;select&gt;</code> avec <code>appearance: base-select</code> quand c'est pris
+                  en charge
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-nativeOnTouch"><code>nativeOnTouch</code></a>
+                </td>
+                <td><code>boolean</code></td>
+                <td><code>false</code></td>
+                <td>Sélecteur du système d'exploitation sur les appareils tactiles</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-searchDebounce"><code>searchDebounce</code></a>
+                </td>
+                <td><code>number</code></td>
+                <td><code>0</code></td>
+                <td>Délai (ms) avant de filtrer pendant la saisie</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-loadOptions"><code>loadOptions</code></a>
+                </td>
+                <td><code>function | null</code></td>
+                <td><code>null</code></td>
+                <td>Recherche distante</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-minQueryLength"><code>minQueryLength</code></a>
+                </td>
+                <td><code>number</code></td>
+                <td><code>1</code></td>
+                <td>Recherche distante : caractères avant chargement</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-noResultsText"><code>noResultsText</code></a>
+                </td>
+                <td><code>string</code></td>
+                <td><code>'No results'</code></td>
+                <td>Affiché quand rien ne correspond</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-resultsText"><code>resultsText</code></a>
+                </td>
+                <td><code>(count) =&gt; string</code></td>
+                <td>Pluriel anglais</td>
+                <td>Nombre de résultats annoncé</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-clearLabel"><code>clearLabel</code></a>
+                </td>
+                <td><code>string</code></td>
+                <td><code>'Clear selection'</code></td>
+                <td>Nom accessible du bouton d'effacement</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-requiredMessage"><code>requiredMessage</code></a>
+                </td>
+                <td><code>string</code></td>
+                <td><code>'Please select an item in the list.'</code></td>
+                <td>Message de validation pour les anciens placeholders</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-loadingText"><code>loadingText</code></a>
+                </td>
+                <td><code>string</code></td>
+                <td><code>'Loading…'</code></td>
+                <td>Recherche distante : pendant l'attente</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-errorText"><code>errorText</code></a>
+                </td>
+                <td><code>string</code></td>
+                <td><code>'Could not load results'</code></td>
+                <td>Recherche distante : en cas d'échec</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-loop"><code>loop</code></a>
+                </td>
+                <td><code>boolean</code></td>
+                <td><code>false</code></td>
+                <td>Les flèches bouclent d'un bout à l'autre</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-filter"><code>filter</code></a>
+                </td>
+                <td><code>'contains' | 'startsWith' | function</code></td>
+                <td><code>'contains'</code></td>
+                <td>Correspondance de la recherche locale</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-debug"><code>debug</code></a>
+                </td>
+                <td><code>boolean | function</code></td>
+                <td><code>false</code></td>
+                <td>Journalise chaque événement <code>vs:*</code> avec sa raison</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-maxSelected"><code>maxSelected</code></a>
+                </td>
+                <td><code>number</code></td>
+                <td><code>0</code></td>
+                <td>Multiple : nombre maximal d'options sélectionnées</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-selectedText"><code>selectedText</code></a>
+                </td>
+                <td><code>(count) =&gt; string</code></td>
+                <td><code>'N selected'</code></td>
+                <td>Multiple : texte du contrôle sans recherche</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-removeLabel"><code>removeLabel</code></a>
+                </td>
+                <td><code>(label) =&gt; string</code></td>
+                <td><code>'Remove &lt;label&gt;'</code></td>
+                <td>Multiple : nom accessible du bouton de retrait d'une puce</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-selectedListLabel"><code>selectedListLabel</code></a>
+                </td>
+                <td><code>string</code></td>
+                <td><code>'Selected'</code></td>
+                <td>Multiple : nom accessible de la liste des puces</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href="#option-minQueryText"><code>minQueryText</code></a>
+                </td>
+                <td><code>(min) =&gt; string</code></td>
+                <td><code>'Type at least N characters'</code></td>
+                <td>Recherche distante : requête trop courte</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Les options résolues (valeurs par défaut fusionnées avec les vôtres) sont disponibles via
+          <a href="#api-options"><code>instance.options</code></a
+          >.
+        </p>
+
+        <div class="ref" id="option-search">
+          <h4>search</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>boolean</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>false</code></dd>
+            <dt>Balisage</dt>
+            <dd><code>data-search</code></dd>
+          </dl>
+          <p>
+            Remplace le combobox sans saisie par un combobox éditable : le contrôle est un
+            <code>&lt;input&gt;</code>, la saisie filtre les options. Force le
+            <a href="#modes">mode de rendu</a> <code>custom</code>. Voir <a href="#search">Recherche</a>.
+          </p>
+        </div>
+
+        <div class="ref" id="option-clearable">
+          <h4>clearable</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>boolean</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>false</code></dd>
+            <dt>Balisage</dt>
+            <dd><code>data-clearable</code></dd>
+          </dl>
+          <p>
+            Ajoute un vrai <code>&lt;button&gt;</code> (<code>.select-clear</code>, nommé par
+            <a href="#option-clearLabel"><code>clearLabel</code></a
+            >) dans le contrôle. Il n'est affiché que lorsqu'une valeur est sélectionnée, il est accessible
+            avec <kbd>Tab</kbd> et revient au placeholder (ou à aucune sélection en l'absence de placeholder).
+            L'effacement déclenche les <a href="#events">événements de changement</a>. Fonctionne dans tous
+            les modes.
+          </p>
+          <div class="demo">
+            <p class="demo-title">En direct</p>
+            <div class="demo-body">
+              <div class="field">
+                <label for="clear-color">Couleur</label>
+                <select id="clear-color">
+                  <option value="">Toutes les couleurs</option>
+                  <option value="red" selected>Rouge</option>
+                  <option value="green">Vert</option>
+                  <option value="blue">Bleu</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ref" id="option-native">
+          <h4>native</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>false | 'auto'</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>false</code></dd>
+          </dl>
+          <p>
+            Avec <code>'auto'</code>, les navigateurs qui prennent en charge le select personnalisable (<code
+              >CSS.supports('appearance', 'base-select')</code
+            >) conservent un vrai <code>&lt;select&gt;</code> stylé avec les mêmes tokens : le navigateur gère
+            le clavier, le focus et l'accessibilité. Les autres navigateurs reçoivent le combobox
+            personnalisé. Ignoré quand <code>search</code> ou <code>loadOptions</code> est défini, ainsi que
+            pour un <code>&lt;select multiple&gt;</code>. Voir <a href="#modes">Modes de rendu</a>.
+          </p>
+        </div>
+
+        <div class="ref" id="option-nativeOnTouch">
+          <h4>nativeOnTouch</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>boolean</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>false</code></dd>
+          </dl>
+          <p>
+            Quand le pointeur principal est grossier (<code>matchMedia('(pointer: coarse)')</code>, téléphones
+            et tablettes), conserve un contrôle fermé stylé qui ouvre le sélecteur du système d'exploitation
+            (roue ou feuille). Vérifié une seule fois, à la création de l'instance. Prioritaire sur
+            <code>native</code>. Ignoré avec <code>search</code>.
+          </p>
+        </div>
+
+        <div class="ref" id="option-searchDebounce">
+          <h4>searchDebounce</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>number</code> (millisecondes)</dd>
+            <dt>Défaut</dt>
+            <dd><code>0</code></dd>
+          </dl>
+          <p>
+            Attend que la saisie marque une pause de cette durée avant de filtrer (ou d'appeler
+            <a href="#option-loadOptions"><code>loadOptions</code></a
+            >). Les touches autres que les caractères (<kbd>Enter</kbd>, flèches, <kbd>Tab</kbd>) appliquent
+            d'abord un filtre en attente, si bien que <kbd>Enter</kbd> choisit toujours dans la liste à jour ;
+            <kbd>Esc</kbd> et la fermeture de la liste l'abandonnent. Utile pour les très longues listes et
+            pour la recherche distante (300 ms est un bon point de départ).
+          </p>
+          <div class="demo">
+            <p class="demo-title">En direct : 5 000 options, <code>searchDebounce: 250</code></p>
+            <div class="demo-body">
+              <div class="field">
+                <label for="debounce-big">Élément</label>
+                <select id="debounce-big" data-search>
+                  <option value="">Rechercher parmi 5 000 éléments</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ref" id="option-loadOptions">
+          <h4>loadOptions</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd class="wrap">
+              <code
+                >((query: string, context: { signal: AbortSignal }) =&gt; Promise&lt;{ value: string; label:
+                string; data?: Record&lt;string, string | number&gt; }[]&gt;) | null</code
+              >
+            </dd>
+            <dt>Défaut</dt>
+            <dd><code>null</code></dd>
+          </dl>
+          <p>
+            Recherche distante : appelée avec le texte saisi (sans espaces superflus) ; renvoie les options à
+            afficher. Active <code>search</code>. Voir <a href="#remote-search">Recherche distante</a>.
+          </p>
+        </div>
+
+        <div class="ref" id="option-minQueryLength">
+          <h4>minQueryLength</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>number</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>1</code></dd>
+          </dl>
+          <p>
+            Recherche distante : longueur minimale (sans espaces superflus) avant l'appel à
+            <code>loadOptions</code>. En dessous, <a href="#option-minQueryText"><code>minQueryText</code></a>
+            est affiché.
+          </p>
+        </div>
+
+        <div class="ref" id="option-noResultsText">
+          <h4>noResultsText</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>'No results'</code></dd>
+          </dl>
+          <p>
+            Affiché dans la liste (<code>.select-empty</code>) et annoncé quand une recherche (locale ou
+            distante) ne trouve rien.
+          </p>
+        </div>
+
+        <div class="ref" id="option-resultsText">
+          <h4>resultsText</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>(count: number) =&gt; string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>'1 result'</code>, <code>'3 results'</code> (règles du pluriel anglais)</dd>
+          </dl>
+          <p>
+            Annoncé aux lecteurs d'écran via la zone live quand le nombre de résultats change. Les annonces
+            sont différées (400 ms) pour ne pas être lues à chaque frappe.
+          </p>
+        </div>
+
+        <div class="ref" id="option-clearLabel">
+          <h4>clearLabel</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>'Clear selection'</code></dd>
+          </dl>
+          <p>Nom accessible (<code>aria-label</code>) du bouton d'effacement.</p>
+        </div>
+
+        <div class="ref" id="option-requiredMessage">
+          <h4>requiredMessage</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>'Please select an item in the list.'</code></dd>
+          </dl>
+          <p>
+            Utilisé uniquement pour un select <code>required</code> dont le placeholder a une valeur
+            <strong>non vide</strong> (ancien <code>value="hide"</code>) : la validation native l'accepterait,
+            donc le composant définit ce message avec <code>setCustomValidity()</code> tant que le placeholder
+            est sélectionné. Une validité personnalisée définie par votre propre code n'est jamais effacée par
+            le composant.
+          </p>
+        </div>
+
+        <div class="ref" id="option-loadingText">
+          <h4>loadingText</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>'Loading…'</code></dd>
+          </dl>
+          <p>
+            Recherche distante : affiché dans la liste et annoncé pendant l'attente de
+            <code>loadOptions</code>.
+          </p>
+        </div>
+
+        <div class="ref" id="option-errorText">
+          <h4>errorText</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>'Could not load results'</code></dd>
+          </dl>
+          <p>
+            Recherche distante : affiché et annoncé quand <code>loadOptions</code> rejette sa promesse ou lève
+            une exception.
+          </p>
+        </div>
+
+        <div class="ref" id="option-minQueryText">
+          <h4>minQueryText</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>(min: number) =&gt; string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>`Type at least ${min} characters`</code></dd>
+          </dl>
+          <p>
+            Recherche distante : affiché tant que la requête est plus courte que <code>minQueryLength</code>,
+            et quand la liste s'ouvre avant toute saisie.
+          </p>
+        </div>
+
+        <div class="ref" id="option-loop">
+          <h4>loop</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>boolean</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>false</code></dd>
+          </dl>
+          <p>
+            Avec <code>true</code>, <kbd>↓</kbd> sur la dernière option ramène à la première et
+            <kbd>↑</kbd> sur la première mène à la dernière. Par défaut, les flèches s'arrêtent aux
+            extrémités, comme un select natif. <kbd>PageUp</kbd>/<kbd>PageDown</kbd> s'arrêtent toujours aux
+            extrémités.
+          </p>
+        </div>
+
+        <div class="ref" id="option-filter">
+          <h4>filter</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd class="wrap">
+              <code
+                >'contains' | 'startsWith' | ((option: { value, label, option }, query: string) =&gt;
+                boolean)</code
+              >
+            </dd>
+            <dt>Défaut</dt>
+            <dd><code>'contains'</code></dd>
+          </dl>
+          <p>
+            Façon dont la recherche locale fait correspondre les options. <code>'contains'</code> et
+            <code>'startsWith'</code> comparent le libellé sans tenir compte de la casse ni des accents. Une
+            fonction reçoit l'option et le texte saisi sans espaces superflus (tel que tapé : normalisez-le
+            vous-même) et indique s'il correspond, par exemple pour chercher sur la valeur ou sur des
+            mots-clés <code>data-*</code> supplémentaires. Ignoré avec <code>loadOptions</code> (le serveur
+            filtre).
+          </p>
+          <div class="code">
+            <span class="lang">js</span>
+            <pre><code>new Select('#country', {
+  search: true,
+  // fait aussi correspondre le code ISO : « fr » trouve France
+  filter: ({ value, label }, query) =&gt;
+    value.startsWith(query.toLowerCase()) || label.toLowerCase().includes(query.toLowerCase()),
+})</code></pre>
+          </div>
+        </div>
+
+        <div class="ref" id="option-debug">
+          <h4>debug</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>boolean | ((type: string, detail: unknown) =&gt; void)</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>false</code></dd>
+          </dl>
+          <p>
+            Journalise chaque <code>vs:beforechange</code>, <code>vs:change</code>, <code>vs:open</code> et
+            <code>vs:close</code> avec son détail (raison et source comprises) : <code>true</code> utilise
+            <code>console.debug('[vanilla-select #id]', type, detail)</code>, une fonction reçoit
+            <code>(type, detail)</code> (à transmettre à votre logger ou à un agent).
+          </p>
+        </div>
+
+        <div class="ref" id="option-maxSelected">
+          <h4>maxSelected</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>number</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>0</code> (pas de limite)</dd>
+          </dl>
+          <p>
+            <code>&lt;select multiple&gt;</code> uniquement. Une fois ce nombre d'options sélectionnées, les
+            autres sont affichées désactivées (<code>aria-disabled</code>) et ne peuvent pas être choisies
+            tant qu'une option n'est pas désélectionnée ; <code>setValue()</code> avec plus de valeurs renvoie
+            <code>false</code>.
+          </p>
+        </div>
+
+        <div class="ref" id="option-selectedText">
+          <h4>selectedText</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>(count: number) =&gt; string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>`${count} selected`</code></dd>
+          </dl>
+          <p>
+            <code>&lt;select multiple&gt;</code> sans recherche : ce qu'affiche le contrôle quand des options
+            sont sélectionnées (les puces indiquent lesquelles). Sans sélection, il affiche le placeholder.
+          </p>
+        </div>
+
+        <div class="ref" id="option-removeLabel">
+          <h4>removeLabel</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>(label: string) =&gt; string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>`Remove ${label}`</code></dd>
+          </dl>
+          <p><code>&lt;select multiple&gt;</code> : nom accessible du bouton de retrait de chaque puce.</p>
+        </div>
+
+        <div class="ref" id="option-selectedListLabel">
+          <h4>selectedListLabel</h4>
+          <dl>
+            <dt>Type</dt>
+            <dd><code>string</code></dd>
+            <dt>Défaut</dt>
+            <dd><code>'Selected'</code></dd>
+          </dl>
+          <p>
+            <code>&lt;select multiple&gt;</code> : nom accessible (<code>aria-label</code>) de la liste des
+            puces.
+          </p>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="modes">
+          Modes de rendu <a class="anchor" href="#modes" aria-label="Lien vers Modes de rendu">#</a>
+        </h2>
+        <p>
+          Le mode est choisi une seule fois, à la création de l'instance, et exposé via
+          <a href="#api-mode"><code>instance.mode</code></a> :
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mode</th>
+                <th>Quand</th>
+                <th>Ce que vous obtenez</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>'custom'</code></td>
+                <td>Par défaut ; toujours avec <code>search</code> / <code>loadOptions</code></td>
+                <td>Le combobox ARIA construit par la bibliothèque</td>
+              </tr>
+              <tr>
+                <td><code>'base-select'</code></td>
+                <td>
+                  <code>native: 'auto'</code> et <code>appearance: base-select</code> pris en charge
+                  (Chrome/Edge 135+, Safari 27+)
+                </td>
+                <td>
+                  Un vrai <code>&lt;select&gt;</code>, entièrement stylé, liste rendue par le navigateur
+                </td>
+              </tr>
+              <tr>
+                <td><code>'os'</code></td>
+                <td><code>nativeOnTouch: true</code> avec un pointeur grossier</td>
+                <td>Un contrôle fermé stylé qui ouvre le sélecteur du système d'exploitation</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Dans les modes natifs, le <code>&lt;select&gt;</code> lui-même est le contrôle
+          (<code>customSelect.el</code>), avec la classe <code>.select-native</code>. Les options,
+          <a href="#option-clearable"><code>clearable</code></a
+          >, les thèmes, <code>setValue</code>/<code>clear</code> et <code>vs:change</code> fonctionnent de la
+          même façon. Différences : <code>close()</code> ne fait rien et <code>vs:open</code>/<code
+            >vs:close</code
+          >
+          ne sont pas déclenchés (les navigateurs n'exposent pas l'état du sélecteur natif) ;
+          <code>open()</code> appelle <code>showPicker()</code>, que les navigateurs n'autorisent que pendant
+          un geste de l'utilisateur. En mode <code>base-select</code>, l'option placeholder vide n'est pas
+          listée dans le sélecteur (utilisez plutôt le bouton d'effacement), et ce mode remplace le sélecteur
+          du système d'exploitation mobile par une liste dans la page.
+        </p>
+        <div class="demo">
+          <p class="demo-title">En direct : le mode choisi dans ce navigateur</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="mode-custom">Par défaut</label>
+              <select id="mode-custom">
+                <option value="">Choisir</option>
+                <option value="1">Un</option>
+                <option value="2">Deux</option>
+              </select>
+              <p class="help">mode : <code data-mode-for="mode-custom"></code></p>
+            </div>
+            <div class="field">
+              <label for="mode-native"><code>native: 'auto'</code></label>
+              <select id="mode-native">
+                <option value="">Choisir</option>
+                <option value="1">Un</option>
+                <option value="2">Deux</option>
+              </select>
+              <p class="help">mode : <code data-mode-for="mode-native"></code></p>
+            </div>
+            <div class="field">
+              <label for="mode-touch"><code>nativeOnTouch</code></label>
+              <select id="mode-touch">
+                <option value="">Choisir</option>
+                <option value="1">Un</option>
+                <option value="2">Deux</option>
+              </select>
+              <p class="help">
+                mode : <code data-mode-for="mode-touch"></code> (<code>os</code> sur les appareils tactiles)
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="search">Recherche <a class="anchor" href="#search" aria-label="Lien vers Recherche">#</a></h2>
+        <p>
+          Avec <code>search: true</code> (ou <code>data-search</code>), le contrôle est un champ texte qui
+          filtre les options :
+        </p>
+        <ul>
+          <li>
+            La correspondance est une recherche de <strong>sous-chaîne</strong> sur les libellés, insensible à
+            la casse et aux accents (<em>besancon</em> trouve <em>Besançon</em>).
+          </li>
+          <li>
+            La liste s'ouvre à la première frappe ; la première correspondance active devient l'option
+            courante, donc <kbd>Enter</kbd> la choisit.
+          </li>
+          <li>
+            Les groupes sans option visible sont masqués ;
+            <a href="#option-noResultsText"><code>noResultsText</code></a> est affiché quand rien ne
+            correspond.
+          </li>
+          <li>
+            Le nombre de résultats est annoncé (<a href="#option-resultsText"><code>resultsText</code></a
+            >).
+          </li>
+          <li>
+            À la fermeture de la liste, le filtre est réinitialisé et le champ affiche de nouveau le libellé
+            sélectionné. Tant que la liste est ouverte, le texte saisi n'est jamais écrasé.
+          </li>
+          <li><kbd>Esc</kbd> avec la liste fermée efface le texte saisi.</li>
+          <li>
+            La saisie reste fluide avec des milliers d'options ;
+            <a href="#option-searchDebounce"><code>searchDebounce</code></a> aide au-delà.
+          </li>
+        </ul>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="search-city">Ville</label>
+              <select id="search-city">
+                <option value="">Rechercher une ville</option>
+                <optgroup label="France">
+                  <option value="paris">Paris</option>
+                  <option value="besancon">Besançon</option>
+                  <option value="orleans">Orléans</option>
+                  <option value="nimes">Nîmes</option>
+                  <option value="saint-etienne">Saint-Étienne</option>
+                </optgroup>
+                <optgroup label="Belgique">
+                  <option value="bruxelles">Bruxelles</option>
+                  <option value="liege">Liège</option>
+                </optgroup>
+                <optgroup label="Suisse">
+                  <option value="geneve">Genève</option>
+                  <option value="zurich">Zürich</option>
+                </optgroup>
+              </select>
+              <p class="help">Essayez « ge », « besancon » ou « zz ».</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="multiple">
+          Sélection multiple
+          <a class="anchor" href="#multiple" aria-label="Lien vers Sélection multiple">#</a>
+        </h2>
+        <p>
+          Améliorez un <code>&lt;select multiple&gt;</code> : l'élément natif conserve la sélection, donc le
+          formulaire envoie chaque valeur sélectionnée, et <code>required</code>, <code>reset</code> et
+          <code>disabled</code> continuent de fonctionner.
+        </p>
+        <div class="code">
+          <span class="lang">html</span>
+          <pre><code>&lt;label for="toppings"&gt;Garnitures&lt;/label&gt;
+&lt;select id="toppings" name="toppings" multiple&gt;
+  &lt;option value=""&gt;Choisissez des garnitures&lt;/option&gt;
+  &lt;option value="cheese"&gt;Fromage&lt;/option&gt;
+  &lt;option value="ham" selected&gt;Jambon&lt;/option&gt;
+  &lt;option value="mushrooms"&gt;Champignons&lt;/option&gt;
+&lt;/select&gt;
+
+&lt;script type="module"&gt;
+  import Select from '@yoanmarchal/vanilla-select'
+  const toppings = new Select('#toppings', { clearable: true, maxSelected: 3 })
+  toppings.values            // ['ham']
+  toppings.setValue(['cheese', 'mushrooms'])
+&lt;/script&gt;</code></pre>
+        </div>
+        <ul>
+          <li>
+            La liste est <code>aria-multiselectable</code> ; chaque option sélectionnée porte une coche.
+          </li>
+          <li>
+            Un clic sur une option, ou <kbd>Enter</kbd> / <kbd>Space</kbd> sur l'option courante, la
+            <strong>bascule</strong> et garde la liste ouverte pour en choisir d'autres. <kbd>Esc</kbd>,
+            <kbd>Tab</kbd> ou <kbd>Alt</kbd>+<kbd>↑</kbd> la ferment sans rien changer. Une saisie sur le
+            contrôle fermé ouvre la liste et se place sur la correspondance, sans jamais sélectionner.
+          </li>
+          <li>
+            Les options sélectionnées sont affichées sous forme de <strong>puces</strong> au-dessus du
+            contrôle (<code>.select-chips</code>, nommée par
+            <a href="#option-selectedListLabel"><code>selectedListLabel</code></a
+            >). Chacune a un vrai <code>&lt;button&gt;</code> de retrait (<a href="#option-removeLabel"
+              ><code>removeLabel</code></a
+            >) ; après un retrait, le focus passe à la puce suivante, à la précédente ou au contrôle.
+          </li>
+          <li>
+            Sans recherche, le contrôle affiche le placeholder ou
+            <a href="#option-selectedText"><code>selectedText</code></a> (« 2 sélectionnés »). Avec recherche,
+            le champ ne sert qu'à chercher : la requête reste pendant que vous choisissez, et
+            <kbd>Backspace</kbd> dans un champ vide retire la dernière option sélectionnée.
+          </li>
+          <li>
+            <a href="#option-maxSelected"><code>maxSelected</code></a> limite la sélection.
+          </li>
+          <li>
+            <code>clearable</code> efface tout. <code>setValue()</code> prend un tableau (ou une seule valeur)
+            et définit exactement la sélection ; <code>clear()</code> et <code>setValue([])</code> la vident ;
+            <code>values</code> la lit.
+          </li>
+          <li>
+            Événements : <code>vs:change</code> fournit <code>values</code>, <code>labels</code> et
+            <code>previousValues</code> (<code>value</code> est la première valeur sélectionnée, comme
+            <code>select.value</code>). Le retrait d'une puce indique la raison <code>chip-remove</code>.
+          </li>
+          <li>
+            Les recherches locale et distante fonctionnent : avec <code>loadOptions</code>, toutes les options
+            sélectionnées sont conservées à l'arrivée de nouveaux résultats.
+          </li>
+          <li>
+            <code>native: 'auto'</code> est ignoré (le select personnalisable ne gère pas le multiple) ;
+            <code>nativeOnTouch</code> conserve le sélecteur multiple du système d'exploitation sur les
+            appareils tactiles.
+          </li>
+        </ul>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="multi-toppings">Garnitures (3 max.)</label>
+              <select id="multi-toppings" name="toppings" multiple>
+                <option value="">Choisissez des garnitures</option>
+                <option value="cheese">Fromage</option>
+                <option value="ham" selected>Jambon</option>
+                <option value="olives" disabled>Olives (épuisées)</option>
+                <option value="mushrooms">Champignons</option>
+                <option value="pepper">Poivron</option>
+                <option value="onion">Oignon</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="multi-search">Langues (recherche)</label>
+              <select id="multi-search" name="languages" multiple>
+                <option value="">Rechercher des langues</option>
+                <option value="fr" selected>Français</option>
+                <option value="en">Anglais</option>
+                <option value="de">Allemand</option>
+                <option value="es">Espagnol</option>
+                <option value="it">Italien</option>
+                <option value="pt">Portugais</option>
+                <option value="nl">Néerlandais</option>
+                <option value="ar">Arabe</option>
+                <option value="ja">Japonais</option>
+              </select>
+            </div>
+            <pre
+              class="log"
+              id="multi-out"
+              data-empty="Les valeurs de vs:change apparaissent ici."
+              style="flex: 1 1 14rem; border: 0"
+            ></pre>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="remote-search">
+          Recherche distante
+          <a class="anchor" href="#remote-search" aria-label="Lien vers Recherche distante">#</a>
+        </h2>
+        <p>
+          <code>loadOptions</code> interroge un serveur au lieu de filtrer les options de la page. Elle reçoit
+          le texte saisi sans espaces superflus et un <code>AbortSignal</code>, et renvoie (une promesse des)
+          options à afficher :
+        </p>
+        <div class="code">
+          <span class="lang">js</span>
+          <pre><code>new Select('#city', {
+  minQueryLength: 2,
+  searchDebounce: 300, // une requête quand la saisie marque une pause
+  loadOptions: async (query, { signal }) =&gt; {
+    const res = await fetch(`/api/cities?q=${encodeURIComponent(query)}`, { signal })
+    if (!res.ok) throw new Error(res.statusText) // affiche errorText
+    const cities = await res.json()
+    return cities.map((c) =&gt; ({ value: c.id, label: c.name, data: { zip: c.zip } }))
+  },
+})</code></pre>
+        </div>
+        <ul>
+          <li>
+            <strong>Annulation</strong> : une nouvelle requête annule la précédente (passez
+            <code>signal</code> à <code>fetch</code>) ; les réponses arrivées en retard sont ignorées. La
+            fermeture de la liste annule aussi.
+          </li>
+          <li>
+            <strong>Pas de filtrage local</strong> : les résultats sont affichés tels que renvoyés, dans
+            l'ordre. Le texte saisi n'est jamais écrasé.
+          </li>
+          <li>
+            <strong>États</strong> : sous <a href="#option-minQueryLength"><code>minQueryLength</code></a
+            >, la liste affiche <a href="#option-minQueryText"><code>minQueryText</code></a> ; pendant
+            l'attente, elle affiche <a href="#option-loadingText"><code>loadingText</code></a
+            >, la liste a <code>aria-busy="true"</code> et le conteneur <code>.is-loading</code> ; en cas
+            d'échec, elle affiche <a href="#option-errorText"><code>errorText</code></a> ; sans résultat,
+            <code>noResultsText</code>. Chaque message est annoncé. Une requête vide ferme la liste.
+          </li>
+          <li>
+            <strong><kbd>Enter</kbd> pendant le chargement</strong> ne fait rien (pas de choix périmé, pas
+            d'envoi du formulaire).
+          </li>
+          <li>
+            <strong>Valeur du formulaire</strong> : les résultats remplacent les options natives (le
+            placeholder reste en premier). L'option sélectionnée est conservée, masquée dans la liste
+            lorsqu'elle ne fait pas partie des nouveaux résultats, afin que le formulaire l'envoie toujours.
+          </li>
+          <li>
+            <strong>Données supplémentaires</strong> : les entrées de <code>data</code> deviennent des
+            attributs <code>data-*</code> de l'<code>&lt;option&gt;</code> (les clés en camelCase suivent les
+            règles de <code>dataset</code>) et sont transmises dans <code>event.detail.data</code> de
+            <code>vs:change</code>.
+          </li>
+          <li>
+            Les options initiales du balisage (par exemple la valeur enregistrée d'un formulaire d'édition)
+            sont utilisées jusqu'à la première recherche.
+          </li>
+        </ul>
+        <div class="demo">
+          <p class="demo-title">En direct : serveur simulé (400 ms, sans réseau)</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="remote-city">Ville française</label>
+              <select id="remote-city" name="city">
+                <option value="">Tapez au moins 2 lettres</option>
+              </select>
+              <p class="help">Requêtes envoyées : <code id="remote-requests">0</code></p>
+            </div>
+            <pre
+              class="log"
+              id="remote-out"
+              data-empty="Le détail de vs:change apparaît ici"
+              style="flex: 1 1 14rem; border: 0"
+            ></pre>
+          </div>
+          <div class="demo-controls">
+            <label><input type="checkbox" id="remote-fail" /> Faire échouer le serveur</label>
+          </div>
+        </div>
+        <p>
+          Un exemple complet avec une vraie API, le service d'adresses de l'État français (Géoplateforme /
+          Base Adresse Nationale) : <a href="../examples/adresse.html">examples/adresse.html</a>.
+        </p>
+
+        <!-- ================================================================= -->
+        <h2 id="i18n">
+          Textes et traduction
+          <a class="anchor" href="#i18n" aria-label="Lien vers Textes et traduction">#</a>
+        </h2>
+        <p>
+          Le composant n'écrit aucun texte visible de lui-même en dehors des messages ci-dessous ; les
+          libellés des options, le placeholder et le libellé viennent de votre balisage. Traduisez-les avec
+          les options :
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Où il apparaît</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>noResultsText</code></td>
+                <td>Liste et zone live, aucune correspondance</td>
+              </tr>
+              <tr>
+                <td><code>resultsText</code></td>
+                <td>Zone live (lecteurs d'écran)</td>
+              </tr>
+              <tr>
+                <td><code>clearLabel</code></td>
+                <td>Nom accessible du bouton d'effacement</td>
+              </tr>
+              <tr>
+                <td><code>requiredMessage</code></td>
+                <td>Message de validation du navigateur (ancien placeholder uniquement)</td>
+              </tr>
+              <tr>
+                <td><code>loadingText</code>, <code>errorText</code>, <code>minQueryText</code></td>
+                <td>Liste et zone live, recherche distante</td>
+              </tr>
+              <tr>
+                <td><code>selectedText</code>, <code>removeLabel</code>, <code>selectedListLabel</code></td>
+                <td>Sélection multiple : texte du contrôle, boutons des puces, liste des puces</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Tous les textes en français, prêts à copier :</p>
+        <div class="code">
+          <span class="lang">js</span>
+          <pre><code>const fr = {
+  noResultsText: 'Aucun résultat',
+  resultsText: (n) =&gt; `${n} résultat${n &gt; 1 ? 's' : ''}`,
+  clearLabel: 'Effacer la sélection',
+  requiredMessage: 'Veuillez sélectionner un élément de la liste.',
+  loadingText: 'Chargement…',
+  errorText: 'Impossible de charger les résultats',
+  minQueryText: (min) =&gt; `Tapez au moins ${min} caractères`,
+  selectedText: (n) =&gt; `${n} sélectionné${n &gt; 1 ? 's' : ''}`,
+  removeLabel: (label) =&gt; `Retirer ${label}`,
+  selectedListLabel: 'Sélection',
+}
+
+new Select('#ville', { ...fr, search: true, clearable: true })</code></pre>
+        </div>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="i18n-ville">Ville</label>
+              <select id="i18n-ville">
+                <option value="">Rechercher une ville</option>
+                <option value="lyon">Lyon</option>
+                <option value="lille">Lille</option>
+                <option value="nantes">Nantes</option>
+                <option value="rennes">Rennes</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <p>
+          Utilisez <code>Intl.PluralRules</code> dans <code>resultsText</code> pour les langues qui ont plus
+          de formes de pluriel.
+        </p>
+
+        <!-- ================================================================= -->
+        <h2 id="events">
+          Événements <a class="anchor" href="#events" aria-label="Lien vers Événements">#</a>
+        </h2>
+        <p>
+          Tous les événements sont émis <strong>sur le <code>&lt;select&gt;</code> natif</strong> et remontent
+          (bubble) : les bibliothèques de formulaires et les frameworks qui écoutent le select continuent de
+          fonctionner.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Événement</th>
+                <th>Type</th>
+                <th>Quand</th>
+                <th><code>event.detail</code></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="event-vs-beforechange">
+                <td><code>vs:beforechange</code></td>
+                <td><code>CustomEvent</code>, annulable</td>
+                <td>
+                  Avant l'application d'un changement (pas pour les changements de l'utilisateur en mode
+                  natif, déjà appliqués par le navigateur)
+                </td>
+                <td>
+                  <code>{ value, label, option, data, previousValue, reason, source }</code> de la
+                  <em>prochaine</em> valeur ; <code>preventDefault()</code> annule le changement
+                </td>
+              </tr>
+              <tr id="event-input">
+                <td><code>input</code></td>
+                <td><code>Event</code></td>
+                <td>
+                  La valeur change (utilisateur, <code>setValue</code>, <code>clear</code>, bouton
+                  d'effacement)
+                </td>
+                <td>aucun</td>
+              </tr>
+              <tr id="event-change">
+                <td><code>change</code></td>
+                <td><code>CustomEvent</code> (mode custom)</td>
+                <td>Juste après <code>input</code></td>
+                <td>
+                  Identique à <code>vs:change</code> (mode custom ; les modes natifs émettent le
+                  <code>change</code> du navigateur)
+                </td>
+              </tr>
+              <tr id="event-vs-change">
+                <td><code>vs:change</code></td>
+                <td><code>CustomEvent</code></td>
+                <td>Juste après <code>change</code>, dans tous les modes</td>
+                <td><code>{ value, label, option, data, previousValue, reason, source }</code></td>
+              </tr>
+              <tr id="event-vs-open">
+                <td><code>vs:open</code></td>
+                <td><code>CustomEvent</code></td>
+                <td>La liste s'ouvre (mode custom)</td>
+                <td><code>{ open: true, reason, source }</code></td>
+              </tr>
+              <tr id="event-vs-close">
+                <td><code>vs:close</code></td>
+                <td><code>CustomEvent</code></td>
+                <td>La liste se ferme (mode custom), y compris lors de <code>destroy()</code></td>
+                <td><code>{ open: false, reason, source }</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Le détail de <code>vs:beforechange</code>, <code>change</code> et <code>vs:change</code> :</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Champ</th>
+                <th>Type</th>
+                <th>Valeur</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>value</code></td>
+                <td><code>string</code></td>
+                <td><code>select.value</code> (<code>''</code> pour le placeholder)</td>
+              </tr>
+              <tr>
+                <td><code>label</code></td>
+                <td><code>string</code></td>
+                <td>Libellé de l'option sélectionnée, <code>''</code> après effacement</td>
+              </tr>
+              <tr>
+                <td><code>option</code></td>
+                <td><code>HTMLOptionElement | null</code></td>
+                <td>L'option sélectionnée, <code>null</code> après effacement</td>
+              </tr>
+              <tr>
+                <td><code>data</code></td>
+                <td><code>Record&lt;string, string&gt;</code></td>
+                <td>Les attributs <code>data-*</code> de l'option, <code>{}</code> après effacement</td>
+              </tr>
+              <tr>
+                <td><code>values</code></td>
+                <td><code>string[]</code></td>
+                <td>
+                  Toutes les valeurs sélectionnées dans l'ordre des options (une au plus pour un select
+                  simple)
+                </td>
+              </tr>
+              <tr>
+                <td><code>labels</code></td>
+                <td><code>string[]</code></td>
+                <td>Libellés des options sélectionnées, dans le même ordre que <code>values</code></td>
+              </tr>
+              <tr>
+                <td><code>previousValue</code></td>
+                <td><code>string</code></td>
+                <td>La valeur avant le changement</td>
+              </tr>
+              <tr>
+                <td><code>previousValues</code></td>
+                <td><code>string[]</code></td>
+                <td>Les valeurs avant le changement</td>
+              </tr>
+              <tr>
+                <td><code>reason</code></td>
+                <td><code>SelectChangeReason</code></td>
+                <td>Ce qui l'a provoqué (voir ci-dessous)</td>
+              </tr>
+              <tr>
+                <td><code>source</code></td>
+                <td><code>SelectChangeSource</code></td>
+                <td>
+                  Le moyen de saisie : <code>'keyboard'</code>, <code>'mouse'</code>, <code>'touch'</code>,
+                  <code>'pen'</code>, <code>'programmatic'</code>, <code>'agent'</code> ou
+                  <code>'unknown'</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="event-reasons">Raisons</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><code>reason</code></th>
+                <th>Événements</th>
+                <th>Quand</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>item-press</code></td>
+                <td>change</td>
+                <td>Une option a été cliquée ou touchée</td>
+              </tr>
+              <tr>
+                <td><code>keyboard-select</code></td>
+                <td>change</td>
+                <td>
+                  <kbd>Enter</kbd>, <kbd>Space</kbd> ou <kbd>Alt</kbd>+<kbd>↑</kbd> sur l'option courante
+                </td>
+              </tr>
+              <tr>
+                <td><code>tab</code></td>
+                <td>change, close</td>
+                <td><kbd>Tab</kbd> liste ouverte</td>
+              </tr>
+              <tr>
+                <td><code>typeahead</code></td>
+                <td>change</td>
+                <td>Saisie de lettres sur le contrôle fermé sans recherche</td>
+              </tr>
+              <tr>
+                <td><code>chip-remove</code></td>
+                <td>change</td>
+                <td>
+                  Multiple : bouton de retrait d'une puce, ou <kbd>Backspace</kbd> dans un champ de recherche
+                  vide
+                </td>
+              </tr>
+              <tr>
+                <td><code>clear-press</code></td>
+                <td>change, close</td>
+                <td>Le bouton d'effacement</td>
+              </tr>
+              <tr>
+                <td><code>native</code></td>
+                <td>change</td>
+                <td>Un changement de l'utilisateur en mode natif (source <code>unknown</code>)</td>
+              </tr>
+              <tr>
+                <td><code>programmatic</code></td>
+                <td>tous</td>
+                <td>
+                  <code>setValue()</code>, <code>clear()</code>, <code>open()</code>, <code>close()</code>,
+                  <code>toggle()</code> depuis le code
+                </td>
+              </tr>
+              <tr>
+                <td><code>trigger-press</code></td>
+                <td>open, close</td>
+                <td>Clic sur le contrôle</td>
+              </tr>
+              <tr>
+                <td><code>keyboard</code></td>
+                <td>open</td>
+                <td>
+                  Flèches, <kbd>Enter</kbd>, <kbd>Space</kbd>, <kbd>Home</kbd>/<kbd>End</kbd> sur le contrôle
+                  fermé
+                </td>
+              </tr>
+              <tr>
+                <td><code>typing</code></td>
+                <td>open</td>
+                <td>Saisie dans le champ de recherche</td>
+              </tr>
+              <tr>
+                <td><code>item-select</code></td>
+                <td>close</td>
+                <td>Fermeture après un choix</td>
+              </tr>
+              <tr>
+                <td><code>escape-key</code></td>
+                <td>close</td>
+                <td><kbd>Esc</kbd></td>
+              </tr>
+              <tr>
+                <td><code>outside-press</code></td>
+                <td>close</td>
+                <td>Appui en dehors du composant</td>
+              </tr>
+              <tr>
+                <td><code>focus-out</code></td>
+                <td>close</td>
+                <td>Le focus a quitté le composant</td>
+              </tr>
+              <tr>
+                <td><code>disabled</code></td>
+                <td>close</td>
+                <td>Le select a été désactivé</td>
+              </tr>
+              <tr>
+                <td><code>empty-query</code></td>
+                <td>close</td>
+                <td>Recherche distante : la requête a été effacée</td>
+              </tr>
+              <tr>
+                <td><code>destroy</code></td>
+                <td>close</td>
+                <td><code>destroy()</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="event-cancel">Annuler un changement</h3>
+        <p>
+          <code>vs:beforechange</code> est émis avant chaque changement (utilisateur, <code>setValue</code>,
+          <code>clear</code>, bouton d'effacement), sauf en mode <code>silent</code>. Appelez
+          <code>preventDefault()</code> pour garder la valeur actuelle : le contrôle reste inchangé, aucun
+          autre événement de changement n'est émis et <code>setValue()</code> renvoie <code>false</code>.
+        </p>
+        <div class="code">
+          <span class="lang">js</span>
+          <pre><code>select.addEventListener('vs:beforechange', (e) =&gt; {
+  if (e.detail.value === 'archived' &amp;&amp; !confirmed) e.preventDefault()
+})</code></pre>
+        </div>
+        <p>Ce qui déclenche quoi :</p>
+        <ul>
+          <li>
+            Sélection par l'utilisateur (clic, <kbd>Enter</kbd>, <kbd>Tab</kbd>, saisie rapide liste fermée),
+            <code>setValue()</code>, <code>clear()</code>, le bouton d'effacement :
+            <code>vs:beforechange</code> → <code>input</code> → <code>change</code> → <code>vs:change</code>,
+            uniquement si la valeur change réellement.
+          </li>
+          <li>
+            <code>setValue(v, { silent: true })</code> / <code>clear({ silent: true })</code> : aucun
+            événement.
+          </li>
+          <li>
+            <code>select.value = …</code> ou <code>select.selectedIndex = …</code> depuis votre code :
+            l'interface se met à jour, <strong>aucun événement</strong> (comme un select natif).
+          </li>
+          <li>
+            Un événement <code>change</code> que vous émettez vous-même sur le select : l'interface relit le
+            select.
+          </li>
+        </ul>
+        <div class="demo">
+          <p class="demo-title">En direct : journal des événements</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="events-demo">Lettre</label>
+              <select id="events-demo">
+                <option value="">Choisir</option>
+                <option value="a">A</option>
+                <option value="b">B</option>
+                <option value="c">C</option>
+              </select>
+            </div>
+          </div>
+          <div class="demo-controls">
+            <button type="button" id="events-set">setValue('b')</button>
+            <button type="button" id="events-set-silent">setValue('c', { silent: true })</button>
+            <button type="button" id="events-assign">select.value = 'a'</button>
+            <label><input type="checkbox" id="events-veto" /> Annuler les changements vers « C »</label>
+            <button type="button" id="events-clear-log">Vider le journal</button>
+          </div>
+          <pre
+            class="log"
+            id="events-log"
+            data-empty="Interagissez avec le select : les événements apparaissent ici."
+            aria-live="off"
+          ></pre>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="api">API <a class="anchor" href="#api" aria-label="Lien vers API">#</a></h2>
+
+        <h3 id="api-constructor">Constructeur</h3>
+        <div class="ref" id="api-new">
+          <h4>new Select(element, options?)</h4>
+          <dl>
+            <dt>element</dt>
+            <dd><code>HTMLSelectElement</code> ou une chaîne de sélecteur CSS</dd>
+            <dt>options</dt>
+            <dd>
+              <a href="#options"><code>SelectOptions</code></a>
+            </dd>
+          </dl>
+          <ul>
+            <li>
+              Lève une <code>TypeError</code> quand l'élément est absent ou n'est pas un
+              <code>&lt;select&gt;</code>. Un <code>&lt;select multiple&gt;</code> est pris en charge (voir
+              <a href="#multiple">Sélection multiple</a>).
+            </li>
+            <li>
+              Initialiser deux fois le même select renvoie l'instance <strong>existante</strong> (les
+              nouvelles options sont ignorées). Appelez d'abord <code>destroy()</code> pour le recréer avec
+              d'autres options.
+            </li>
+            <li>
+              Les ids sont dérivés de l'<code>id</code> du select (ou d'un
+              <code>vanilla-select-N</code> généré) : <code>{id}-select</code> (conteneur),
+              <code>{id}-combobox</code>, <code>{id}-listbox</code>, <code>{id}-option-N</code>,
+              <code>{id}-group-N</code>, et <code>{id}-label</code> quand le libellé n'a pas d'id.
+            </li>
+          </ul>
+        </div>
+        <div class="ref" id="api-getInstance">
+          <h4>Select.getInstance(select)</h4>
+          <p>Statique. Renvoie l'instance attachée à un <code>&lt;select&gt;</code>, ou <code>null</code>.</p>
+        </div>
+
+        <h3 id="api-properties">Propriétés</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Propriété</th>
+                <th>Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="api-value">
+                <td><code>value</code></td>
+                <td><code>string</code> (lecture/écriture)</td>
+                <td>
+                  La valeur du select natif (la première sélectionnée avec <code>multiple</code>). L'affecter
+                  équivaut à <code>setValue(value)</code> (les événements sont émis).
+                </td>
+              </tr>
+              <tr id="api-values">
+                <td><code>values</code></td>
+                <td><code>string[]</code> (lecture seule)</td>
+                <td>
+                  Toutes les valeurs sélectionnées, dans l'ordre des options (<code>[]</code> si aucune ; une
+                  au plus pour un select simple).
+                </td>
+              </tr>
+              <tr id="api-selected">
+                <td><code>selected</code></td>
+                <td><code>string | null</code> (lecture seule)</td>
+                <td>
+                  Libellé de l'option sélectionnée, <code>null</code> pour le placeholder ; avec
+                  <code>multiple</code>, les libellés joints par <code>', '</code>.
+                </td>
+              </tr>
+              <tr id="api-multiple">
+                <td><code>multiple</code></td>
+                <td><code>boolean</code> (lecture seule)</td>
+                <td>
+                  Indique si le select natif est <code>multiple</code> (voir
+                  <a href="#multiple">Sélection multiple</a>).
+                </td>
+              </tr>
+              <tr id="api-isOpen">
+                <td><code>isOpen</code></td>
+                <td><code>boolean</code> (lecture seule)</td>
+                <td>
+                  Indique si la liste est ouverte (mode custom ; toujours <code>false</code> dans les modes
+                  natifs).
+                </td>
+              </tr>
+              <tr id="api-mode">
+                <td><code>mode</code></td>
+                <td><code>'custom' | 'base-select' | 'os'</code></td>
+                <td>Le <a href="#modes">mode de rendu</a>.</td>
+              </tr>
+              <tr id="api-options">
+                <td><code>options</code></td>
+                <td><code>Required&lt;SelectOptions&gt;</code></td>
+                <td>Options résolues (valeurs par défaut + les vôtres + attributs data).</td>
+              </tr>
+              <tr id="api-originalSelect">
+                <td><code>originalSelect</code></td>
+                <td><code>HTMLSelectElement</code></td>
+                <td>Le select natif.</td>
+              </tr>
+              <tr id="api-id">
+                <td><code>id</code></td>
+                <td><code>string</code></td>
+                <td>Base des ids générés (l'id du select, ou <code>vanilla-select-N</code>).</td>
+              </tr>
+              <tr id="api-customSelect">
+                <td><code>customSelect</code></td>
+                <td><code>SelectElements</code></td>
+                <td>
+                  <code>wrapper</code> (div <code>.select</code>), <code>el</code> (contrôle focalisable :
+                  combobox ou, dans les modes natifs, le select), <code>options</code> (listbox, mode custom),
+                  <code>optionsItems</code> (<code>li</code> des options rendues, mode custom),
+                  <code>chips</code> (liste des puces, multiple + mode custom).
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="api-methods">Méthodes</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Méthode</th>
+                <th>Renvoie</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="api-open">
+                <td><code>open()</code></td>
+                <td><code>void</code></td>
+                <td>
+                  Ouvre la liste. Modes natifs : <code>showPicker()</code>, autorisé seulement pendant un
+                  geste de l'utilisateur. Ne fait rien si le select est désactivé.
+                </td>
+              </tr>
+              <tr id="api-close">
+                <td><code>close()</code></td>
+                <td><code>void</code></td>
+                <td>
+                  Ferme la liste (mode custom). Mode recherche : réinitialise le filtre et affiche le libellé
+                  sélectionné.
+                </td>
+              </tr>
+              <tr id="api-toggle">
+                <td><code>toggle()</code></td>
+                <td><code>void</code></td>
+                <td>Ouvre ou ferme.</td>
+              </tr>
+              <tr id="api-focus">
+                <td><code>focus()</code></td>
+                <td><code>void</code></td>
+                <td>Donne le focus au contrôle visible.</td>
+              </tr>
+              <tr id="api-setValue">
+                <td><code>setValue(value, { silent?, source? })</code></td>
+                <td><code>boolean</code></td>
+                <td>
+                  Sélectionne l'option active ayant cette valeur ; <code>''</code> (ou la valeur du
+                  placeholder) efface. Avec <code>multiple</code>, passez un tableau pour définir toute la
+                  sélection (<code>[]</code> efface). Renvoie <code>false</code> quand une valeur ne
+                  correspond à aucune option active, quand <code>maxSelected</code> serait dépassé, ou quand
+                  <code>vs:beforechange</code> l'a annulé. <code>silent: true</code> : aucun événement.
+                  <code>source: 'agent'</code> : indiqué comme <code>source</code> de l'événement (par défaut
+                  <code>'programmatic'</code>).
+                </td>
+              </tr>
+              <tr id="api-clear">
+                <td><code>clear({ silent?, source? })</code></td>
+                <td><code>void</code></td>
+                <td>
+                  Retour au placeholder, ou aucune sélection (<code>selectedIndex = -1</code>) sans
+                  placeholder. Avec <code>multiple</code>, désélectionne tout.
+                </td>
+              </tr>
+              <tr id="api-refresh">
+                <td><code>refresh()</code></td>
+                <td><code>void</code></td>
+                <td>
+                  Relit les options natives. Généralement automatique (un
+                  <code>MutationObserver</code> surveille le select) ; nécessaire après un
+                  <code>option.selected = true</code> dans votre code.
+                </td>
+              </tr>
+              <tr id="api-destroy">
+                <td><code>destroy()</code></td>
+                <td><code>void</code></td>
+                <td>
+                  Supprime l'interface et tous les écouteurs, restaure le select natif. Peut être appelé deux
+                  fois sans risque. S'exécute automatiquement à l'interaction suivante quand le composant a
+                  été retiré du DOM.
+                </td>
+              </tr>
+              <tr id="api-isDisabled">
+                <td><code>isDisabled()</code></td>
+                <td><code>boolean</code></td>
+                <td>Indique si le select natif est désactivé.</td>
+              </tr>
+              <tr id="api-snapshot">
+                <td><code>snapshot()</code></td>
+                <td><code>SelectSnapshot</code></td>
+                <td>
+                  État sérialisable pour les outils et les agents (sans références DOM) : <code>id</code>,
+                  <code>mode</code>, <code>name</code>, <code>value</code>, <code>values</code>,
+                  <code>label</code>, <code>multiple</code>, <code>open</code>, <code>disabled</code>,
+                  <code>required</code>, <code>invalid</code>, <code>loading</code>, <code>query</code> (texte
+                  recherché ou <code>null</code>), <code>highlighted</code> (<code>{ value, label }</code> ou
+                  <code>null</code>) et <code>options</code> (<code
+                    >{ value, label, disabled, selected, group }</code
+                  >, sans le placeholder ni les options masquées).
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="demo">
+          <p class="demo-title">En direct : bac à sable de l'API</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="api-demo">Pays</label>
+              <select id="api-demo">
+                <option value="">Choisir</option>
+                <option value="fr">France</option>
+                <option value="de">Allemagne</option>
+                <option value="uk">Royaume-Uni</option>
+              </select>
+            </div>
+            <pre class="log" id="api-state" style="flex: 1 1 14rem; border: 0"></pre>
+          </div>
+          <div class="demo-controls" id="api-controls"></div>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="forms">
+          Formulaires <a class="anchor" href="#forms" aria-label="Lien vers Formulaires">#</a>
+        </h2>
+        <p>
+          Le select natif reste dans le formulaire : tout ce qu'un formulaire fait avec un select continue de
+          fonctionner.
+        </p>
+        <ul>
+          <li>
+            <strong>Envoi</strong> : le <code>name</code>/<code>value</code> du select natif est envoyé
+            (<code>FormData</code>, envoi classique, fetch).
+          </li>
+          <li>
+            <strong>Validation</strong> : <code>required</code> utilise la validation du navigateur. Lors d'un
+            envoi invalide, le contrôle reçoit <code>aria-invalid="true"</code>, le conteneur
+            <code>.is-invalid</code>, et le focus. Sélectionner une valeur retire les deux.
+          </li>
+          <li>
+            <strong>Réinitialisation</strong> : <code>form.reset()</code> et les boutons reset restaurent la
+            valeur initiale ; l'interface suit.
+          </li>
+          <li>
+            <strong>Désactivation</strong> : basculer <code>select.disabled</code> met à jour le contrôle (non
+            focalisable, <code>aria-disabled</code>, <code>.is-disabled</code>).
+          </li>
+          <li>
+            <strong>Options dynamiques</strong> : l'ajout, la suppression ou la modification d'options, de
+            groupes, de libellés, de <code>disabled</code>, <code>hidden</code>, <code>required</code>,
+            <code>aria-describedby</code> ou <code>aria-errormessage</code> sont pris en compte
+            automatiquement.
+          </li>
+          <li>
+            <strong>Valeurs par le code</strong> : <code>select.value = …</code> et
+            <code>select.selectedIndex = …</code> mettent l'interface à jour. Définir directement
+            <code>option.selected = true</code> n'est pas observable : appelez <code>refresh()</code>
+            ensuite.
+          </li>
+        </ul>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <form class="demo-body" id="form-demo">
+            <div class="field">
+              <label for="form-size">Taille</label>
+              <select id="form-size" name="size" required>
+                <option value="">Choisissez une taille</option>
+                <option value="s">S</option>
+                <option value="m" selected>M</option>
+                <option value="l">L</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="form-plan">Offre</label>
+              <select id="form-plan" name="plan" required>
+                <option value="">Rechercher une offre</option>
+                <option value="free">Gratuite</option>
+                <option value="pro">Pro</option>
+                <option value="team">Équipe</option>
+              </select>
+            </div>
+            <div class="field">
+              <span class="label">Actions</span>
+              <button type="submit">Envoyer</button>
+              <button type="reset">Réinitialiser</button>
+            </div>
+          </form>
+          <div class="demo-controls">
+            <button type="button" id="form-toggle-disabled">Activer/désactiver « Offre »</button>
+            <button type="button" id="form-add-option">Ajouter l'option « XXL » à « Taille »</button>
+            <button type="button" id="form-assign">size.value = 'l'</button>
+          </div>
+          <pre
+            class="log"
+            id="form-out"
+            data-empty="Envoyez avec « Offre » vide pour voir la validation."
+            aria-live="polite"
+          ></pre>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="keyboard">
+          Clavier et souris <a class="anchor" href="#keyboard" aria-label="Lien vers Clavier et souris">#</a>
+        </h2>
+        <p>
+          Le mode custom suit le motif WAI-ARIA <em>select-only combobox</em>, et le motif
+          <em>editable combobox with list autocomplete</em> avec <code>search</code>.
+        </p>
+        <h3 id="keyboard-select">Combobox sans recherche</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Touche</th>
+                <th>Liste fermée</th>
+                <th>Liste ouverte</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>↓</kbd></td>
+                <td>Ouvre ; active l'option sélectionnée, ou la première</td>
+                <td>Option active suivante (s'arrête à la dernière)</td>
+              </tr>
+              <tr>
+                <td><kbd>↑</kbd></td>
+                <td>Ouvre ; active l'option sélectionnée, ou la dernière</td>
+                <td>Option active précédente (s'arrête à la première)</td>
+              </tr>
+              <tr>
+                <td><kbd>Alt</kbd> + <kbd>↓</kbd></td>
+                <td>Ouvre sans se déplacer</td>
+                <td>Option suivante</td>
+              </tr>
+              <tr>
+                <td><kbd>Alt</kbd> + <kbd>↑</kbd></td>
+                <td>Ouvre sans se déplacer</td>
+                <td>Sélectionne l'option courante et ferme</td>
+              </tr>
+              <tr>
+                <td><kbd>Enter</kbd>, <kbd>Space</kbd></td>
+                <td>Ouvre</td>
+                <td>Sélectionne l'option courante et ferme</td>
+              </tr>
+              <tr>
+                <td><kbd>Home</kbd> / <kbd>End</kbd></td>
+                <td>Ouvre sur la première / dernière option</td>
+                <td>Première / dernière option</td>
+              </tr>
+              <tr>
+                <td><kbd>PageUp</kbd> / <kbd>PageDown</kbd></td>
+                <td>—</td>
+                <td>Se déplace de 10 options</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>—</td>
+                <td>Ferme sans changer la valeur</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd></td>
+                <td>Déplace le focus</td>
+                <td>Sélectionne l'option courante, ferme, déplace le focus</td>
+              </tr>
+              <tr>
+                <td>Lettres</td>
+                <td>Sélectionne l'option suivante qui commence par la saisie</td>
+                <td>Va à l'option suivante qui commence par la saisie</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Saisie rapide : les caractères tapés à moins de 500 ms d'intervalle s'additionnent (« sa » →
+          <em>Saint-Étienne</em>) ; répéter la même lettre fait défiler les options qui commencent par elle.
+          Les options désactivées et masquées sont ignorées partout.
+        </p>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <div class="demo-body">
+            <div class="field">
+              <label for="kbd-demo">Mois</label>
+              <select id="kbd-demo">
+                <option value="">Mois</option>
+                <option>Janvier</option>
+                <option>Février</option>
+                <option>Mars</option>
+                <option>Avril</option>
+                <option>Mai</option>
+                <option>Juin</option>
+                <option>Juillet</option>
+                <option disabled>Août (fermé)</option>
+                <option>Septembre</option>
+                <option>Octobre</option>
+                <option>Novembre</option>
+                <option>Décembre</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="kbd-search-demo">Mois (recherche)</label>
+              <select id="kbd-search-demo">
+                <option value="">Tapez un mois</option>
+                <option>Janvier</option>
+                <option>Février</option>
+                <option>Mars</option>
+                <option>Avril</option>
+                <option>Mai</option>
+                <option>Juin</option>
+                <option>Juillet</option>
+                <option>Août</option>
+                <option>Septembre</option>
+                <option>Octobre</option>
+                <option>Novembre</option>
+                <option>Décembre</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <h3 id="keyboard-search">Avec recherche</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Touche</th>
+                <th>Liste fermée</th>
+                <th>Liste ouverte</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Caractères</td>
+                <td>Saisis dans le champ ; filtrent et ouvrent</td>
+                <td>Saisis dans le champ ; filtrent</td>
+              </tr>
+              <tr>
+                <td><kbd>↓</kbd> / <kbd>↑</kbd></td>
+                <td>Ouvre (<kbd>Alt</kbd> : sans se déplacer)</td>
+                <td>Correspondance suivante / précédente</td>
+              </tr>
+              <tr>
+                <td><kbd>PageUp</kbd> / <kbd>PageDown</kbd></td>
+                <td>—</td>
+                <td>Se déplace de 10 correspondances</td>
+              </tr>
+              <tr>
+                <td><kbd>Enter</kbd></td>
+                <td>Ouvre</td>
+                <td>
+                  Sélectionne la correspondance courante et ferme (recherche distante : attend les résultats)
+                </td>
+              </tr>
+              <tr>
+                <td><kbd>Space</kbd>, <kbd>Home</kbd>, <kbd>End</kbd></td>
+                <td colspan="2">Éditent le texte (espace, déplacement du curseur)</td>
+              </tr>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td>Efface le texte saisi</td>
+                <td>Ferme ; le champ affiche de nouveau le libellé sélectionné</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd></td>
+                <td>Déplace le focus</td>
+                <td>Sélectionne la correspondance courante, ferme, déplace le focus</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="keyboard-multiple">Avec <code>multiple</code></h3>
+        <p>Mêmes touches pour ouvrir et se déplacer, avec ces différences :</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Touche</th>
+                <th>Liste ouverte</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>Enter</kbd>, <kbd>Space</kbd> (<kbd>Enter</kbd> seulement avec recherche)</td>
+                <td>Bascule l'option courante ; la liste reste ouverte</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd>, <kbd>Alt</kbd> + <kbd>↑</kbd>, <kbd>Esc</kbd></td>
+                <td>Ferment sans changer la sélection</td>
+              </tr>
+              <tr>
+                <td>Lettres sur le contrôle fermé</td>
+                <td>Ouvrent la liste et vont à la correspondance (sans jamais sélectionner)</td>
+              </tr>
+              <tr>
+                <td><kbd>Backspace</kbd> dans un champ de recherche vide</td>
+                <td>Retire la dernière option sélectionnée</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd> jusqu'à une puce, <kbd>Enter</kbd> / <kbd>Space</kbd></td>
+                <td>Retire cette option</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 id="mouse">Souris et tactile</h3>
+        <ul>
+          <li>
+            Un clic sur le contrôle ouvre ou ferme la liste (avec recherche, cliquer sur un champ ouvert le
+            laisse ouvert pour taper).
+          </li>
+          <li>
+            Un clic sur une option la sélectionne et ferme ; les options désactivées ignorent les clics ; le
+            survol déplace l'option courante.
+          </li>
+          <li>Un appui en dehors du composant ferme la liste ; déplacer le focus à l'extérieur aussi.</li>
+          <li>La barre de défilement de la liste peut être glissée ; le focus reste sur le contrôle.</li>
+          <li>Un clic sur le <code>&lt;label&gt;</code> donne le focus au contrôle.</li>
+        </ul>
+
+        <!-- ================================================================= -->
+        <h2 id="accessibility">
+          Accessibilité <a class="anchor" href="#accessibility" aria-label="Lien vers Accessibilité">#</a>
+        </h2>
+        <ul>
+          <li>
+            <strong>Rôles et états</strong> : <code>role="combobox"</code> avec <code>aria-expanded</code>,
+            <code>aria-controls</code>, <code>aria-haspopup="listbox"</code>,
+            <code>aria-activedescendant</code> ; <code>role="listbox"</code>, <code>role="option"</code> avec
+            <code>aria-selected</code> et <code>aria-disabled</code> ; <code>role="group"</code> nommé par le
+            libellé de l'optgroup ; <code>aria-autocomplete="list"</code> en mode recherche.
+          </li>
+          <li>
+            <strong>Nom et description</strong> : depuis le libellé (<code>aria-labelledby</code>) ou
+            <code>aria-label</code> ; <code>aria-describedby</code>, <code>aria-errormessage</code>,
+            <code>aria-required</code>, <code>aria-invalid</code> recopiés depuis le select.
+          </li>
+          <li>
+            <strong>Annonces</strong> : une zone live polie (<code>role="status"</code>) lit le nombre de
+            résultats et les états de la recherche distante, de façon différée.
+          </li>
+          <li>
+            <strong>Select natif</strong> : masqué visuellement avec <code>tabindex="-1"</code> et
+            <code>aria-hidden="true"</code>, il n'est donc ni focalisable ni annoncé deux fois.
+          </li>
+          <li>
+            <strong>Focus</strong> : un anneau de 2 px (<code>--vs-focus</code>, au moins 3:1 par rapport à la
+            page), affiché lors du focus clavier.
+          </li>
+          <li>
+            <strong>Contraste</strong> : les couleurs par défaut respectent WCAG 2.2 AA en mode clair et
+            sombre (texte ≥ 4,5:1, bordures et focus ≥ 3:1).
+          </li>
+          <li>
+            <strong>Couleurs forcées</strong> (contraste élevé de Windows) : couleurs système, contour sur
+            l'option courante, chevron, coche et icône d'effacement dessinés avec des bordures pour rester
+            visibles.
+          </li>
+          <li>
+            <strong>Zoom et espacement</strong> : le contrôle grandit avec son contenu (hauteur minimale,
+            libellés sur plusieurs lignes).
+          </li>
+          <li>
+            <strong>L'état sélectionné</strong> est indiqué par une coche et un texte en gras, pas seulement
+            par la couleur.
+          </li>
+          <li>
+            <strong>Animations réduites</strong> : les transitions sont supprimées avec
+            <code>prefers-reduced-motion</code>.
+          </li>
+        </ul>
+        <p>
+          Vérifié automatiquement avec axe (WCAG 2.2 AA) dans Chromium, Firefox et WebKit. Le comportement
+          avec les lecteurs d'écran est vérifié à la main avec la liste de contrôle de
+          <code>docs/screen-reader-testing.md</code>. Si vous changez les couleurs, gardez le texte à 4,5:1 et
+          <code>--vs-border</code> / <code>--vs-focus</code> à 3:1 par rapport à votre page.
+        </p>
+
+        <!-- ================================================================= -->
+        <h2 id="theming">
+          Style et thèmes <a class="anchor" href="#theming" aria-label="Lien vers Style et thèmes">#</a>
+        </h2>
+        <p>
+          Importez <code>@yoanmarchal/vanilla-select/style.css</code> (ou <code>dist/select.min.css</code>).
+          Cette feuille ne stylise que les éléments <code>.select*</code> et ne touche jamais au reste de
+          votre page. Créez un thème en redéfinissant les propriétés personnalisées sur <code>.select</code>,
+          sur n'importe quel ancêtre, ou globalement :
+        </p>
+        <div class="code">
+          <span class="lang">css</span>
+          <pre><code>.theme-ocean {
+  --vs-fg: #0b3954;
+  --vs-bg: #e0f2f7;
+  --vs-bg-hover: #cdeaf2;
+  --vs-list-bg: #f3fbfd;
+  --vs-separator: #cfe6ee;
+  --vs-border: #087e8b;
+  --vs-active-bg: #087e8b;
+  --vs-active-fg: #ffffff;
+  --vs-focus: #c81d25;
+  --vs-radius: 999px;
+}</code></pre>
+        </div>
+        <div class="demo">
+          <p class="demo-title">En direct</p>
+          <div class="demo-body">
+            <div class="field theme-ocean">
+              <label for="theme-demo">Destination</label>
+              <select id="theme-demo">
+                <option value="">Où aller ?</option>
+                <option>Brest</option>
+                <option>La Rochelle</option>
+                <option>Biarritz</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="tokens">Propriétés personnalisées CSS</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Propriété</th>
+                <th>Clair</th>
+                <th>Sombre</th>
+                <th>Utilisation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr id="token-vs-fg">
+                <td><code>--vs-fg</code></td>
+                <td><code>#495057</code></td>
+                <td><code>#e3e6eb</code></td>
+                <td>Texte</td>
+              </tr>
+              <tr id="token-vs-muted">
+                <td><code>--vs-muted</code></td>
+                <td><code>#565e66</code></td>
+                <td><code>#a7afba</code></td>
+                <td>Placeholder, libellés de groupe, messages, options désactivées</td>
+              </tr>
+              <tr id="token-vs-bg">
+                <td><code>--vs-bg</code></td>
+                <td><code>#f2f2f2</code></td>
+                <td><code>#1f2329</code></td>
+                <td>Fond du contrôle</td>
+              </tr>
+              <tr id="token-vs-bg-hover">
+                <td><code>--vs-bg-hover</code></td>
+                <td><code>#ededed</code></td>
+                <td><code>#292e36</code></td>
+                <td>Fond du contrôle au survol / ouvert</td>
+              </tr>
+              <tr id="token-vs-list-bg">
+                <td><code>--vs-list-bg</code></td>
+                <td><code>#e6e6e6</code></td>
+                <td><code>#252a31</code></td>
+                <td>Fond de la liste</td>
+              </tr>
+              <tr id="token-vs-separator">
+                <td><code>--vs-separator</code></td>
+                <td><code>#dadada</code></td>
+                <td><code>#343a43</code></td>
+                <td>Lignes entre les options</td>
+              </tr>
+              <tr id="token-vs-border">
+                <td><code>--vs-border</code></td>
+                <td><code>#6c757d</code></td>
+                <td><code>#858d98</code></td>
+                <td>Bordure du contrôle et de la liste (gardez ≥ 3:1)</td>
+              </tr>
+              <tr id="token-vs-active-fg">
+                <td><code>--vs-active-fg</code></td>
+                <td><code>#f2f2f2</code></td>
+                <td><code>#1f2329</code></td>
+                <td>Texte de l'option courante</td>
+              </tr>
+              <tr id="token-vs-active-bg">
+                <td><code>--vs-active-bg</code></td>
+                <td><code>#495057</code></td>
+                <td><code>#e3e6eb</code></td>
+                <td>Fond de l'option courante</td>
+              </tr>
+              <tr id="token-vs-focus">
+                <td><code>--vs-focus</code></td>
+                <td><code>#2f5bd3</code></td>
+                <td><code>#8aa8ff</code></td>
+                <td>Anneau de focus (gardez ≥ 3:1)</td>
+              </tr>
+              <tr id="token-vs-invalid">
+                <td><code>--vs-invalid</code></td>
+                <td><code>#dc3545</code></td>
+                <td><code>#ff7b84</code></td>
+                <td>Bordure en cas d'invalidité</td>
+              </tr>
+              <tr id="token-vs-radius">
+                <td><code>--vs-radius</code></td>
+                <td colspan="2"><code>0.25rem</code></td>
+                <td>Rayon des coins</td>
+              </tr>
+              <tr id="token-vs-width">
+                <td><code>--vs-width</code></td>
+                <td colspan="2"><code>13.75rem</code></td>
+                <td>Largeur du contrôle (<code>100%</code> pour remplir)</td>
+              </tr>
+              <tr id="token-vs-height">
+                <td><code>--vs-height</code></td>
+                <td colspan="2"><code>2.5rem</code></td>
+                <td>Hauteur minimale du contrôle (il grandit avec le texte)</td>
+              </tr>
+              <tr id="token-vs-font-size">
+                <td><code>--vs-font-size</code></td>
+                <td colspan="2"><code>1rem</code></td>
+                <td>Taille de police</td>
+              </tr>
+              <tr id="token-vs-list-max-height">
+                <td><code>--vs-list-max-height</code></td>
+                <td colspan="2"><code>16rem</code></td>
+                <td>Hauteur de la liste avant défilement</td>
+              </tr>
+              <tr id="token-vs-z-index">
+                <td><code>--vs-z-index</code></td>
+                <td colspan="2"><code>999</code></td>
+                <td>Empilement de la liste (seulement sans la top layer du popover)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="dark-mode">Mode sombre</h3>
+        <p>
+          Les couleurs utilisent <code>light-dark()</code> et suivent le
+          <strong><code>color-scheme</code> de la page</strong> : déclarez
+          <code>color-scheme: light dark</code> sur <code>:root</code> et le composant bascule avec le système
+          d'exploitation ; une page sans cette déclaration reste claire, si bien que le contrôle ne devient
+          jamais sombre sur un site clair. Vous pouvez aussi imposer un schéma sur un conteneur (<code
+            >color-scheme: dark</code
+          >). Les navigateurs sans <code>light-dark()</code> utilisent la palette claire. Essayez le sélecteur
+          de thème dans la barre latérale.
+        </p>
+        <div class="demo">
+          <p class="demo-title">En direct : <code>color-scheme: dark</code> sur un conteneur</p>
+          <div class="demo-body" style="color-scheme: dark; background: #121418; color: #e3e6eb">
+            <div class="field">
+              <label for="theme-dark-demo">Thème</label>
+              <select id="theme-dark-demo">
+                <option value="">Choisissez un thème</option>
+                <option>Nuit</option>
+                <option>Crépuscule</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <h3 id="structure">Structure du DOM</h3>
+        <p>Mode custom (ce que <code>new Select()</code> construit autour de votre select) :</p>
+        <div class="code">
+          <span class="lang">html</span>
+          <pre><code>&lt;div class="select" id="{id}-select"&gt;                 &lt;!-- + classes d'état --&gt;
+  &lt;select class="select-hidden" tabindex="-1" aria-hidden="true"&gt;…&lt;/select&gt;
+  &lt;ul class="select-chips" aria-label="Selected"&gt;                     &lt;!-- multiple --&gt;
+    &lt;li class="select-chip" data-value="…"&gt;&lt;span class="select-chip-label"&gt;…&lt;/span&gt;
+      &lt;button class="select-chip-remove" type="button" aria-label="Remove …"&gt;&lt;/button&gt;&lt;/li&gt;
+  &lt;/ul&gt;
+  &lt;div class="select-styled" role="combobox" id="{id}-combobox" tabindex="0"
+       aria-expanded="false" aria-controls="{id}-listbox"&gt;Libellé&lt;/div&gt;
+       &lt;!-- mode recherche : &lt;input class="select-styled" role="combobox" aria-autocomplete="list"&gt; --&gt;
+  &lt;button class="select-clear" type="button" aria-label="Clear selection"&gt;&lt;/button&gt; &lt;!-- clearable --&gt;
+  &lt;ul class="select-options" role="listbox" id="{id}-listbox"&gt;      &lt;!-- multiple : aria-multiselectable="true" --&gt;
+    &lt;li role="option" id="{id}-option-0" data-value="…" aria-selected="false"&gt;…&lt;/li&gt;
+    &lt;ul class="select-group" role="group" aria-labelledby="{id}-group-1"&gt;
+      &lt;li class="select-group-label" role="presentation" id="{id}-group-1"&gt;Groupe&lt;/li&gt;
+      &lt;li role="option" …&gt;…&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;li class="select-empty" role="presentation"&gt;No results&lt;/li&gt;          &lt;!-- recherche --&gt;
+  &lt;/ul&gt;
+  &lt;div class="select-status" role="status" aria-live="polite"&gt;&lt;/div&gt;    &lt;!-- recherche --&gt;
+&lt;/div&gt;</code></pre>
+        </div>
+        <p>Modes natifs :</p>
+        <div class="code">
+          <span class="lang">html</span>
+          <pre><code>&lt;div class="select is-native is-base-select"&gt;   &lt;!-- ou is-os --&gt;
+  &lt;select class="select-native"&gt;…&lt;/select&gt;
+  &lt;button class="select-clear" …&gt;&lt;/button&gt;       &lt;!-- clearable --&gt;
+&lt;/div&gt;</code></pre>
+        </div>
+
+        <h3 id="classes">Classes</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Classe</th>
+                <th>Sur</th>
+                <th>Signification</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>.select</code></td>
+                <td>conteneur</td>
+                <td>Racine du composant ; porte les propriétés personnalisées</td>
+              </tr>
+              <tr>
+                <td><code>.select-hidden</code></td>
+                <td>select natif</td>
+                <td>Select natif masqué visuellement (mode custom)</td>
+              </tr>
+              <tr>
+                <td><code>.select-native</code></td>
+                <td>select natif</td>
+                <td>Le select natif utilisé comme contrôle (modes natifs)</td>
+              </tr>
+              <tr>
+                <td><code>.select-styled</code></td>
+                <td>contrôle</td>
+                <td>Le combobox (div, ou input avec recherche)</td>
+              </tr>
+              <tr>
+                <td><code>.select-clear</code></td>
+                <td>bouton</td>
+                <td>Bouton d'effacement</td>
+              </tr>
+              <tr>
+                <td><code>.select-options</code></td>
+                <td>listbox</td>
+                <td>La liste</td>
+              </tr>
+              <tr>
+                <td><code>.select-group</code></td>
+                <td>groupe de la liste</td>
+                <td>Un optgroup</td>
+              </tr>
+              <tr>
+                <td><code>.select-group-label</code></td>
+                <td>élément de liste</td>
+                <td>Le libellé de l'optgroup</td>
+              </tr>
+              <tr>
+                <td><code>.select-empty</code></td>
+                <td>élément de liste</td>
+                <td>Message aucun résultat / chargement / erreur / indication</td>
+              </tr>
+              <tr>
+                <td><code>.select-status</code></td>
+                <td>zone live</td>
+                <td>Annonces pour les lecteurs d'écran (masquée visuellement)</td>
+              </tr>
+              <tr>
+                <td><code>.active</code></td>
+                <td>conteneur</td>
+                <td>La liste est ouverte</td>
+              </tr>
+              <tr>
+                <td><code>.has-value</code></td>
+                <td>conteneur</td>
+                <td>Une option autre que le placeholder est sélectionnée</td>
+              </tr>
+              <tr>
+                <td><code>.is-clearable</code></td>
+                <td>conteneur</td>
+                <td><code>clearable</code> est activé</td>
+              </tr>
+              <tr>
+                <td><code>.is-disabled</code></td>
+                <td>conteneur</td>
+                <td>Le select est désactivé</td>
+              </tr>
+              <tr>
+                <td><code>.is-invalid</code></td>
+                <td>conteneur</td>
+                <td>Validation échouée (jusqu'au choix d'une valeur)</td>
+              </tr>
+              <tr>
+                <td><code>.is-loading</code></td>
+                <td>conteneur</td>
+                <td>Recherche distante en cours</td>
+              </tr>
+              <tr>
+                <td><code>.is-flipped</code></td>
+                <td>conteneur</td>
+                <td>Liste ouverte au-dessus (positionnement de repli)</td>
+              </tr>
+              <tr>
+                <td><code>.uses-popover</code></td>
+                <td>conteneur</td>
+                <td>Liste rendue dans la top layer (popover + anchor positioning)</td>
+              </tr>
+              <tr>
+                <td><code>.is-native</code>, <code>.is-base-select</code>, <code>.is-os</code></td>
+                <td>conteneur</td>
+                <td>Modes de rendu natifs</td>
+              </tr>
+              <tr>
+                <td><code>.is-multiple</code></td>
+                <td>conteneur</td>
+                <td>Le select est <code>multiple</code></td>
+              </tr>
+              <tr>
+                <td><code>.select-chips</code></td>
+                <td>liste</td>
+                <td>Puces des options sélectionnées (multiple)</td>
+              </tr>
+              <tr>
+                <td><code>.select-chip</code>, <code>.select-chip-label</code></td>
+                <td>puce</td>
+                <td>Une puce et son texte</td>
+              </tr>
+              <tr>
+                <td><code>.select-chip-remove</code></td>
+                <td>bouton</td>
+                <td>Le bouton de retrait d'une puce</td>
+              </tr>
+              <tr>
+                <td><code>.is-placeholder</code></td>
+                <td>contrôle</td>
+                <td>Affiche le placeholder (sans recherche)</td>
+              </tr>
+              <tr>
+                <td><code>.is-active</code></td>
+                <td>option</td>
+                <td>Option courante (clavier/survol)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Les options sélectionnées et désactivées sont stylées via <code>[aria-selected="true"]</code> et
+          <code>[aria-disabled="true"]</code>.
+        </p>
+
+        <h3 id="state-attributes">Attributs d'état et slots</h3>
+        <p>
+          Chaque partie a un <code>data-slot</code> et l'état est aussi exposé sous forme d'attributs
+          <code>data-*</code>, la convention des bibliothèques de composants headless. Préférez-les pour les
+          nouveaux styles ; les classes ci-dessus restent pour la compatibilité.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><code>data-slot</code></th>
+                <th>Élément</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>root</code></td>
+                <td>Conteneur (<code>.select</code>)</td>
+              </tr>
+              <tr>
+                <td><code>trigger</code></td>
+                <td>Contrôle sans recherche, ou le select natif dans les modes natifs</td>
+              </tr>
+              <tr>
+                <td><code>input</code></td>
+                <td>Champ de recherche</td>
+              </tr>
+              <tr>
+                <td><code>native</code></td>
+                <td>Select natif masqué (mode custom)</td>
+              </tr>
+              <tr>
+                <td><code>list</code></td>
+                <td>Listbox</td>
+              </tr>
+              <tr>
+                <td><code>item</code></td>
+                <td>Option</td>
+              </tr>
+              <tr>
+                <td><code>group</code> / <code>group-label</code></td>
+                <td>Optgroup et son libellé</td>
+              </tr>
+              <tr>
+                <td><code>empty</code></td>
+                <td>Message aucun résultat / chargement / erreur / indication</td>
+              </tr>
+              <tr>
+                <td><code>status</code></td>
+                <td>Zone live</td>
+              </tr>
+              <tr>
+                <td><code>clear</code></td>
+                <td>Bouton d'effacement</td>
+              </tr>
+              <tr>
+                <td><code>chips</code> / <code>chip</code> / <code>chip-remove</code></td>
+                <td>Multiple : liste des puces, une puce, son bouton de retrait</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Attribut</th>
+                <th>Sur</th>
+                <th>Présent quand</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>data-open</code> / <code>data-closed</code></td>
+                <td>root, trigger/input</td>
+                <td>La liste est ouverte / fermée (mode custom)</td>
+              </tr>
+              <tr>
+                <td><code>data-side</code></td>
+                <td>root</td>
+                <td><code>"bottom"</code> ou <code>"top"</code> pendant l'ouverture</td>
+              </tr>
+              <tr>
+                <td><code>data-placeholder</code></td>
+                <td>root, trigger/input</td>
+                <td>Rien n'est sélectionné</td>
+              </tr>
+              <tr>
+                <td><code>data-disabled</code></td>
+                <td>root, trigger/input, item</td>
+                <td>Select ou option désactivé</td>
+              </tr>
+              <tr>
+                <td><code>data-invalid</code></td>
+                <td>root</td>
+                <td>Validation échouée (jusqu'au choix d'une valeur)</td>
+              </tr>
+              <tr>
+                <td><code>data-loading</code></td>
+                <td>root</td>
+                <td>Recherche distante en cours</td>
+              </tr>
+              <tr>
+                <td><code>data-highlighted</code></td>
+                <td>item</td>
+                <td>Option courante (clavier/survol)</td>
+              </tr>
+              <tr>
+                <td><code>data-selected</code></td>
+                <td>item</td>
+                <td>Option sélectionnée</td>
+              </tr>
+              <tr>
+                <td><code>data-multiple</code></td>
+                <td>root</td>
+                <td>Le select est <code>multiple</code></td>
+              </tr>
+              <tr>
+                <td><code>data-mode</code></td>
+                <td>root</td>
+                <td><code>custom</code>, <code>base-select</code> ou <code>os</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code">
+          <span class="lang">css</span>
+          <pre><code>[data-slot='root'][data-open] [data-slot='trigger'] { border-color: var(--vs-focus); }
+[data-slot='item'][data-highlighted] { background: #1c2230; color: #fff; }
+[data-slot='item'][data-selected]::after { content: '✓'; }</code></pre>
+        </div>
+
+        <h3 id="rtl">Droite à gauche</h3>
+        <p>
+          Les espacements et les icônes utilisent des propriétés logiques : dans une page ou un conteneur
+          <code>dir="rtl"</code>, le chevron et le bouton d'effacement passent à gauche.
+        </p>
+        <div class="demo">
+          <p class="demo-title">En direct : <code>dir="rtl"</code></p>
+          <div class="demo-body" dir="rtl" lang="ar">
+            <div class="field">
+              <label for="rtl-demo">المدينة</label>
+              <select id="rtl-demo">
+                <option value="">اختر مدينة</option>
+                <option value="cai">القاهرة</option>
+                <option value="dxb">دبي</option>
+                <option value="rba">الرباط</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="positioning">
+          Positionnement <a class="anchor" href="#positioning" aria-label="Lien vers Positionnement">#</a>
+        </h2>
+        <ul>
+          <li>
+            Quand le navigateur prend en charge l'API Popover <strong>et</strong> l'anchor positioning CSS, la
+            liste est rendue dans la top layer, attachée au contrôle (<code>.uses-popover</code>) : elle
+            échappe aux conteneurs <code>overflow: hidden</code> et aux empilements <code>z-index</code>,
+            garde la largeur du contrôle et s'ouvre au-dessus près du bas de la fenêtre.
+          </li>
+          <li>
+            Ailleurs, la liste est positionnée en absolu sous le contrôle (<code>--vs-z-index</code>), s'ouvre
+            au-dessus quand la place manque en dessous (<code>.is-flipped</code>) et peut être coupée par un
+            ancêtre <code>overflow: hidden</code>.
+          </li>
+          <li>
+            La liste mesure au plus <code>--vs-list-max-height</code> et défile ; l'option courante est
+            ramenée dans la zone visible.
+          </li>
+        </ul>
+        <div class="demo">
+          <p class="demo-title">En direct : dans une boîte <code>overflow: hidden</code></p>
+          <div class="demo-body">
+            <div class="field clip-box">
+              <label for="pos-demo">Fruit</label>
+              <select id="pos-demo">
+                <option value="">Choisir</option>
+                <option>Pomme</option>
+                <option>Abricot</option>
+                <option>Banane</option>
+                <option>Myrtille</option>
+                <option>Cerise</option>
+                <option>Raisin</option>
+                <option>Kiwi</option>
+                <option>Citron</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="lifecycle">
+          Cycle de vie et frameworks
+          <a class="anchor" href="#lifecycle" aria-label="Lien vers Cycle de vie et frameworks">#</a>
+        </h2>
+        <ul>
+          <li>
+            Créez l'instance une fois le select présent dans le document. La créer deux fois renvoie la même
+            instance.
+          </li>
+          <li>
+            Appelez <code>destroy()</code> quand le select est retiré. Si vous l'oubliez, le composant se
+            détruit lui-même à la prochaine interaction (pointeur ou focus) dans ce document : rien ne fuit.
+          </li>
+          <li>
+            Les écouteurs sur <code>document</code> (clic extérieur, nettoyage, reset de formulaire) sont
+            partagés par toutes les instances d'un document et retirés avec la dernière ; les selects dans des
+            iframes fonctionnent aussi.
+          </li>
+          <li>
+            Laissez votre framework gérer les <code>&lt;option&gt;</code> : les changements sont pris en
+            compte automatiquement. Ne re-rendez pas le conteneur inséré par le composant.
+          </li>
+        </ul>
+        <h4>React</h4>
+        <div class="code">
+          <span class="lang">jsx</span>
+          <pre><code>import { useEffect, useRef } from 'react'
+import Select from '@yoanmarchal/vanilla-select'
+
+export function CountrySelect({ value, onChange, children }) {
+  const ref = useRef(null)
+  useEffect(() =&gt; {
+    const instance = new Select(ref.current, { clearable: true })
+    const handler = (e) =&gt; onChange(e.detail.value)
+    ref.current.addEventListener('vs:change', handler)
+    return () =&gt; {
+      ref.current?.removeEventListener('vs:change', handler)
+      instance.destroy()
+    }
+  }, [])
+  // valeur contrôlée : affecter select.value met l'interface à jour sans événement
+  useEffect(() =&gt; { if (ref.current.value !== value) ref.current.value = value }, [value])
+  return &lt;select ref={ref} defaultValue={value}&gt;{children}&lt;/select&gt;
+}</code></pre>
+        </div>
+        <h4>Vue</h4>
+        <div class="code">
+          <span class="lang">vue</span>
+          <pre><code>&lt;script setup&gt;
+import { onMounted, onBeforeUnmount, ref } from 'vue'
+import Select from '@yoanmarchal/vanilla-select'
+
+const el = ref(null)
+const model = defineModel()
+let instance
+onMounted(() =&gt; {
+  instance = new Select(el.value, { search: true })
+  el.value.addEventListener('vs:change', (e) =&gt; (model.value = e.detail.value))
+})
+onBeforeUnmount(() =&gt; instance.destroy())
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;select ref="el" :value="model"&gt;&lt;slot /&gt;&lt;/select&gt;
+&lt;/template&gt;</code></pre>
+        </div>
+
+        <!-- ================================================================= -->
+        <h2 id="typescript">
+          TypeScript <a class="anchor" href="#typescript" aria-label="Lien vers TypeScript">#</a>
+        </h2>
+        <p>
+          Les déclarations sont livrées avec le paquet (générées depuis le source TypeScript, pour
+          <code>import</code> comme pour <code>require</code>) :
+        </p>
+        <div class="code">
+          <span class="lang">ts</span>
+          <pre><code>import Select, {
+  type SelectOptions,
+  type SelectChangeDetail,
+  type SelectRemoteOption,
+  type SelectMode,
+  type SelectElements,
+} from '@yoanmarchal/vanilla-select'
+
+const options: SelectOptions = { search: true }
+const select = new Select('#country', options)
+
+// vs:change, vs:open et vs:close sont ajoutés à HTMLElementEventMap
+select.originalSelect.addEventListener('vs:change', (e) =&gt; {
+  const { value, label, option, data }: SelectChangeDetail = e.detail
+})</code></pre>
+        </div>
+        <p>En CommonJS, les types sont sur l'espace de noms : <code>Select.SelectOptions</code>.</p>
+
+        <!-- ================================================================= -->
+        <h2 id="browser-support">
+          Navigateurs pris en charge
+          <a class="anchor" href="#browser-support" aria-label="Lien vers Navigateurs pris en charge">#</a>
+        </h2>
+        <p>
+          Navigateurs evergreen (le build cible ES2022, sans polyfills). Les fonctionnalités récentes de la
+          plateforme sont des améliorations progressives :
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fonctionnalité</th>
+                <th>Utilisée pour</th>
+                <th>Sans elle</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Popover + anchor positioning CSS</td>
+                <td>Liste dans la top layer, jamais coupée</td>
+                <td>Liste en absolu avec retournement en JS</td>
+              </tr>
+              <tr>
+                <td><code>light-dark()</code></td>
+                <td>Mode sombre</td>
+                <td>Palette claire</td>
+              </tr>
+              <tr>
+                <td><code>appearance: base-select</code></td>
+                <td><code>native: 'auto'</code></td>
+                <td>Combobox personnalisé</td>
+              </tr>
+              <tr>
+                <td><code>:focus-visible</code>, <code>forced-colors</code></td>
+                <td>Anneau de focus, contraste élevé</td>
+                <td>—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Testé sur Chromium, Firefox et WebKit.</p>
+
+        <!-- ================================================================= -->
+        <h2 id="migration">
+          Migrer depuis la 1.x
+          <a class="anchor" href="#migration" aria-label="Lien vers Migrer depuis la 1.x">#</a>
+        </h2>
+        <ul>
+          <li>
+            <strong>Nom du paquet</strong> : <code>@yoanmarchal/vanilla-select</code> (le paquet
+            <code>vanilla-select</code> sans scope sur npm est un autre projet).
+          </li>
+          <li>
+            <strong>Détail de <code>change</code></strong> : <code>{ value, label, option, data }</code> au
+            lieu de la chaîne du libellé ; préférez <code>vs:change</code>.
+          </li>
+          <li>
+            <strong>Supprimés</strong> : <code>toggleActiveClass()</code> (utilisez <code>toggle()</code>),
+            <code>isToggled</code> (utilisez <code>isOpen</code>), l'attribut <code>rel</code> sur les options
+            (utilisez <code>data-value</code>).
+          </li>
+          <li>
+            <strong>Placeholder</strong> : utilisez <code>value=""</code> au lieu de
+            <code>value="hide"</code>.
+          </li>
+          <li>
+            <strong>Styles</strong> : la feuille de style ne stylise que <code>.select*</code> (la 1.x
+            laissait fuir des règles comme <code>p { margin-top: 200px }</code>) ; tailles et couleurs sont
+            des propriétés personnalisées ; le contrôle a une hauteur minimale au lieu de 40 px fixes.
+          </li>
+          <li>
+            <strong>CommonJS</strong> : <code>require()</code> renvoie la classe (fichier
+            <code>dist/select.cjs</code>).
+          </li>
+          <li><strong>Navigateurs</strong> : evergreen uniquement.</li>
+        </ul>
+
+        <!-- ================================================================= -->
+        <h2 id="troubleshooting">
+          Dépannage <a class="anchor" href="#troubleshooting" aria-label="Lien vers Dépannage">#</a>
+        </h2>
+        <dl class="faq">
+          <dt><strong>Le contrôle n'a pas de style.</strong></dt>
+          <dd>
+            <p>Importez la feuille de style : <code>@yoanmarchal/vanilla-select/style.css</code>.</p>
+          </dd>
+          <dt><strong>La liste est coupée par un conteneur.</strong></dt>
+          <dd>
+            <p>
+              Les navigateurs sans popover + anchor positioning gardent la liste dans la page : retirez
+              <code>overflow: hidden</code> sur l'ancêtre, ou augmentez <code>--vs-z-index</code> si elle est
+              cachée derrière un autre contenu.
+            </p>
+          </dd>
+          <dt>
+            <strong>J'ai défini <code>option.selected = true</code> et le contrôle n'a pas changé.</strong>
+          </dt>
+          <dd>
+            <p>
+              Cette propriété n'est pas observable. Utilisez <code>select.value = …</code>,
+              <code>instance.setValue(…)</code>, ou appelez <code>instance.refresh()</code>.
+            </p>
+          </dd>
+          <dt>
+            <strong>Mon écouteur <code>change</code> lit <code>e.detail</code> comme une chaîne.</strong>
+          </dt>
+          <dd>
+            <p>
+              Depuis la 2.0, le détail est un objet ; utilisez <code>e.detail.label</code> ou
+              <code>e.detail.value</code>.
+            </p>
+          </dd>
+          <dt><strong>Un select obligatoire peut être envoyé avec le placeholder.</strong></dt>
+          <dd>
+            <p>
+              Le placeholder doit avoir <code>value=""</code>. Avec une ancienne valeur non vide, le composant
+              bloque l'envoi avec <code>requiredMessage</code>, mais <code>value=""</code> est la solution
+              fiable.
+            </p>
+          </dd>
+          <dt><strong>Recréer l'instance avec de nouvelles options n'a aucun effet.</strong></dt>
+          <dd>
+            <p>
+              Un second <code>new Select()</code> renvoie l'instance existante. Appelez d'abord
+              <code>destroy()</code>.
+            </p>
+          </dd>
+          <dt><strong>La recherche distante affiche le message d'erreur.</strong></dt>
+          <dd>
+            <p>
+              <code>loadOptions</code> a rejeté sa promesse : vérifiez l'onglet réseau (CORS, code de statut).
+              Les requêtes annulées (nouvelle saisie) ne sont pas des erreurs et ne l'affichent jamais.
+            </p>
+          </dd>
+          <dt>
+            <strong><code>open()</code> ne fait rien en mode natif.</strong>
+          </dt>
+          <dd>
+            <p>
+              Les navigateurs n'ouvrent le sélecteur natif que pendant un geste de l'utilisateur (clic, appui
+              sur une touche).
+            </p>
+          </dd>
+        </dl>
+
+        <!-- ================================================================= -->
+        <h2 id="examples">
+          Exemples <a class="anchor" href="#examples" aria-label="Lien vers Exemples">#</a>
+        </h2>
+        <ul>
+          <li>
+            <a href="../examples/adresse.html">Recherche d'adresse française</a> : <code>loadOptions</code>
+            avec le service de géocodage de l'État, textes en français, détails de l'adresse choisie.
+          </li>
+          <li>Chaque section de cette page a une démo en direct qui utilise le build courant.</li>
+        </ul>
+        <p>
+          Code source, tickets et journal des modifications :
+          <a href="https://github.com/yoanmarchal/vanilla-select">github.com/yoanmarchal/vanilla-select</a>.
+          Licence MIT.
+        </p>
+      </main>
+    </div>
+
+    <script src="../dist/select.umd.min.js"></script>
+    <script src="../docs/docs.js"></script>
+  </body>
+</html>

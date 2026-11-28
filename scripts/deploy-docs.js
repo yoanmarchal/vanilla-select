@@ -18,6 +18,7 @@ const allowDirty = process.argv.includes('--allow-dirty')
 
 const FILES = [
   'index.html',
+  'fr/index.html',
   'docs/docs.css',
   'docs/docs.js',
   'css/select.css',

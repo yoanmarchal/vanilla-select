@@ -43,6 +43,29 @@ export interface SelectOptions {
    * keystroke). Useful for very large lists.
    */
   searchDebounce?: number
+  /**
+   * Remote search: called with the typed text, returns the options to show (they replace
+   * the previous results). Enables search mode. `signal` aborts when a newer query starts
+   * or the list closes; pass it to `fetch`. Reject/throw to show `errorText`.
+   * The selected option is kept in the native <select> so the form value survives new results.
+   */
+  loadOptions?: ((query: string, context: { signal: AbortSignal }) => Promise<SelectRemoteOption[]>) | null
+  /** Remote search: minimum trimmed query length before `loadOptions` is called. Default `1`. */
+  minQueryLength?: number
+  /** Remote search: shown and announced while waiting for results. Default `'Loading…'`. */
+  loadingText?: string
+  /** Remote search: shown and announced when `loadOptions` fails. Default `'Could not load results'`. */
+  errorText?: string
+  /** Remote search: shown while the query is too short. Default `'Type at least N characters'`. */
+  minQueryText?: (min: number) => string
+}
+
+/** An option returned by `loadOptions`. */
+export interface SelectRemoteOption {
+  value: string
+  label: string
+  /** Extra values stored as `data-*` attributes on the <option> and passed in `vs:change`. */
+  data?: Record<string, string | number>
 }
 
 export interface SelectChangeDetail {
@@ -51,6 +74,8 @@ export interface SelectChangeDetail {
   label: string
   /** Selected option, `null` for the placeholder / no selection. */
   option: HTMLOptionElement | null
+  /** The option's `data-*` attributes (e.g. `data` from `loadOptions`), `{}` when empty. */
+  data: Record<string, string>
 }
 
 export type SelectMode = 'custom' | 'base-select' | 'os'
@@ -104,6 +129,11 @@ const DEFAULTS: Required<SelectOptions> = {
   clearLabel: 'Clear selection',
   requiredMessage: 'Please select an item in the list.',
   searchDebounce: 0,
+  loadOptions: null,
+  minQueryLength: 1,
+  loadingText: 'Loading…',
+  errorText: 'Could not load results',
+  minQueryText: (min) => `Type at least ${min} characters`,
 }
 
 // ARIA attributes authored on the native <select> that must follow the visible control
@@ -203,6 +233,8 @@ export default class Select {
   }
   private announceTimer: ReturnType<typeof setTimeout> | undefined
   private searchTimer: ReturnType<typeof setTimeout> | undefined
+  /** In-flight `loadOptions` call (remote search), aborted by newer queries. */
+  private loadController: AbortController | null = null
   private abort: AbortController = new AbortController() // removes every listener at once on destroy()
   private syncing = false
   private destroyed = false
@@ -233,6 +265,7 @@ export default class Select {
     this.options = { ...DEFAULTS, ...options }
     if (nativeSelect.hasAttribute('data-search')) this.options.search = true
     if (nativeSelect.hasAttribute('data-clearable')) this.options.clearable = true
+    if (this.options.loadOptions) this.options.search = true
 
     this.originalSelect = nativeSelect
     this.id = nativeSelect.id || `vanilla-select-${++uid}`
@@ -783,6 +816,13 @@ export default class Select {
     const { key, altKey } = e
     const search = this.options.search
 
+    // Remote results are on their way: Enter must not pick from the previous ones
+    // (nor submit the form).
+    if (key === 'Enter' && this.loadController) {
+      e.preventDefault()
+      return
+    }
+
     if (!this.isOpen) {
       switch (key) {
         case 'ArrowDown':
@@ -876,7 +916,127 @@ export default class Select {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Remote search (loadOptions)
+  // ---------------------------------------------------------------------------
+
+  private async loadRemote(): Promise<void> {
+    const load = this.options.loadOptions
+    if (!load) return
+    const query = this.input.value.trim()
+    this.loadController?.abort()
+    this.loadController = null
+
+    if (!query) {
+      this.setBusy(false)
+      this.close()
+      return
+    }
+    if (query.length < this.options.minQueryLength) {
+      this.setBusy(false)
+      this.showRemoteMessage(this.options.minQueryText(this.options.minQueryLength), { hideItems: true })
+      return
+    }
+
+    const controller = new AbortController()
+    this.loadController = controller
+    this.setBusy(true)
+    this.showRemoteMessage(this.options.loadingText)
+
+    let results: SelectRemoteOption[]
+    try {
+      results = await load(query, { signal: controller.signal })
+    } catch {
+      if (controller.signal.aborted || this.destroyed) return
+      this.loadController = null
+      this.setBusy(false)
+      this.showRemoteMessage(this.options.errorText, { hideItems: true })
+      return
+    }
+    if (controller.signal.aborted || this.destroyed) return
+    this.loadController = null
+    this.setBusy(false)
+    this.applyRemoteOptions(Array.isArray(results) ? results : [])
+  }
+
+  /** Stops waiting for remote results (the list closes or the widget is destroyed). */
+  private abortRemote(): void {
+    this.loadController?.abort()
+    this.loadController = null
+    if (this.options.loadOptions) this.setBusy(false)
+  }
+
+  private setBusy(busy: boolean): void {
+    this.listbox.setAttribute('aria-busy', String(busy))
+    this.customSelect.wrapper.classList.toggle('is-loading', busy)
+  }
+
+  /** Shows a status line in the list (and announces it), opening the list if needed. */
+  private showRemoteMessage(message: string, { hideItems = false }: { hideItems?: boolean } = {}): void {
+    if (hideItems) {
+      for (const item of this.items) item.li.hidden = true
+      this.setActive(-1)
+    }
+    if (this.emptyEl) {
+      this.emptyEl.textContent = message
+      this.emptyEl.hidden = false
+    }
+    this.announce(message, { delay: true })
+    if (!this.isOpen) this.open()
+  }
+
+  /**
+   * Replaces the native options with the remote results. The placeholder stays first; the
+   * selected option is kept (hidden from the list when it is not part of the results) so
+   * the form still submits it.
+   */
+  private applyRemoteOptions(results: SelectRemoteOption[]): void {
+    const select = this.originalSelect
+    const selected = select.options[select.selectedIndex]
+    const keep = selected && selected !== this.placeholder ? selected : null
+    const fragment = document.createDocumentFragment()
+    let keptInResults = false
+
+    for (const result of results) {
+      const value = String(result.value)
+      if (keep && keep.value === value) {
+        keptInResults = true
+        keep.hidden = false
+        fragment.appendChild(keep)
+        continue
+      }
+      const option = document.createElement('option')
+      option.value = value
+      option.textContent = String(result.label)
+      for (const [key, val] of Object.entries(result.data ?? {})) option.dataset[key] = String(val)
+      fragment.appendChild(option)
+    }
+    if (keep && !keptInResults) {
+      keep.hidden = true
+      fragment.appendChild(keep)
+    }
+
+    while (select.lastChild && select.lastChild !== this.placeholder) select.lastChild.remove()
+    select.appendChild(fragment)
+    if (keep) keep.selected = true
+    // our own change: skip the observer's rebuild
+    this.observer?.takeRecords()
+
+    this.renderOptions()
+    this.syncFromNative() // aria-selected and has-value; the typed text is left alone (list open)
+
+    const count = this.items.filter((item) => !item.li.hidden).length
+    if (this.emptyEl) this.emptyEl.hidden = count > 0
+    this.announce(count ? this.options.resultsText(count) : this.options.noResultsText, { delay: true })
+    if (!this.isOpen) this.open()
+    this.setActive(this.firstEnabled())
+  }
+
   private onSearchInput(): void {
+    if (this.options.loadOptions) {
+      void this.loadRemote()
+      return
+    }
     const query = normalize(this.input.value)
     let firstMatch = -1
     let count = 0
@@ -1033,6 +1193,14 @@ export default class Select {
 
     const selectedIndex = this.items.findIndex((item) => item.option.selected)
     this.setActive(this.isNavigable(selectedIndex) ? selectedIndex : this.activeIndex)
+
+    // remote search with nothing to list yet: say what to do instead of an empty box
+    if (this.options.loadOptions && this.emptyEl && !this.items.some((item) => !item.li.hidden)) {
+      const min = this.options.minQueryLength
+      this.emptyEl.textContent =
+        this.input.value.trim().length < min ? this.options.minQueryText(min) : this.options.noResultsText
+      this.emptyEl.hidden = false
+    }
     this.dispatch('vs:open')
   }
 
@@ -1047,6 +1215,7 @@ export default class Select {
 
     if (this.options.search) {
       this.cancelSearch()
+      this.abortRemote()
       this.resetFilter()
       this.restoreSearchText()
     }
@@ -1160,6 +1329,7 @@ export default class Select {
     clearTimeout(this.typeaheadState.timer)
     clearTimeout(this.announceTimer)
     this.cancelSearch()
+    this.loadController?.abort()
 
     const { wrapper } = this.customSelect
     const select = this.originalSelect
@@ -1235,7 +1405,9 @@ export default class Select {
     if (this.clearButton) this.clearButton.hidden = !item
 
     if (this.options.search) {
-      this.restoreSearchText()
+      // while the list is open the input holds what the user is typing: leave it;
+      // close() writes the selected label back
+      if (!this.isOpen) this.restoreSearchText()
     } else {
       const { el } = this.customSelect
       el.textContent = item ? item.label : (el.dataset.placeholder ?? '')
@@ -1308,8 +1480,14 @@ export default class Select {
   private changeDetail(): SelectChangeDetail {
     const select = this.originalSelect
     const option = select.options[select.selectedIndex] ?? null
-    if (!option || option === this.placeholder) return { value: select.value, label: '', option: null }
-    return { value: select.value, label: optionLabel(option), option }
+    if (!option || option === this.placeholder)
+      return { value: select.value, label: '', option: null, data: {} }
+    return {
+      value: select.value,
+      label: optionLabel(option),
+      option,
+      data: { ...option.dataset } as Record<string, string>,
+    }
   }
 
   /**

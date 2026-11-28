@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recherche d'adresse – Vanilla Select</title>
+    <link rel="stylesheet" href="../dist/select.min.css" />
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+        background: Canvas;
+        color: CanvasText;
+        line-height: 1.5;
+      }
+      .field {
+        margin-bottom: 1.5rem;
+      }
+      .field label {
+        display: block;
+        margin-bottom: 0.25rem;
+        font-weight: 600;
+      }
+      .select {
+        --vs-width: 100%;
+      }
+      .help,
+      .credits {
+        margin: 0.35rem 0 0;
+        font-size: 0.875rem;
+        color: #565e66;
+        color: light-dark(#565e66, #a7afba);
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.25rem 1rem;
+        margin: 0;
+      }
+      dt {
+        font-weight: 600;
+      }
+      dd {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      output {
+        display: block;
+        margin-top: 1rem;
+        font-family: ui-monospace, monospace;
+        font-size: 0.875rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Recherche d'adresse</h1>
+    <p>
+      Recherche à distance avec l'option <code>loadOptions</code>, branchée sur le service de géocodage de la
+      Géoplateforme (Base Adresse Nationale).
+    </p>
+
+    <form id="form">
+      <div class="field">
+        <label for="adresse">Adresse</label>
+        <select id="adresse" name="adresse" required aria-describedby="adresse-aide">
+          <option value="">Saisissez une adresse</option>
+        </select>
+        <p id="adresse-aide" class="help">Par exemple : 8 bd du port, Cergy. Au moins 3 caractères.</p>
+      </div>
+
+      <section aria-labelledby="detail-titre">
+        <h2 id="detail-titre">Adresse choisie</h2>
+        <dl id="detail">
+          <dt>Adresse</dt>
+          <dd data-field="label">—</dd>
+          <dt>Code postal</dt>
+          <dd data-field="postcode">—</dd>
+          <dt>Commune</dt>
+          <dd data-field="city">—</dd>
+          <dt>Code INSEE</dt>
+          <dd data-field="citycode">—</dd>
+          <dt>Coordonnées</dt>
+          <dd data-field="coords">—</dd>
+        </dl>
+      </section>
+
+      <p><button type="submit">Envoyer</button></p>
+      <output id="sortie" for="adresse"></output>
+    </form>
+
+    <p class="credits">
+      Données : Base Adresse Nationale, via le service de géocodage de la Géoplateforme (IGN), licence Etalab
+      2.0.
+    </p>
+
+    <script src="../dist/select.umd.min.js"></script>
+    <script>
+      // Service de géocodage de la Géoplateforme (remplace api-adresse.data.gouv.fr).
+      // Appelable depuis le navigateur (CORS ouvert), limité à 50 requêtes par seconde et par IP.
+      const API = 'https://data.geopf.fr/geocodage/search'
+
+      async function rechercherAdresses(query, { signal }) {
+        // L'API exige 3 à 200 caractères commençant par une lettre ou un chiffre.
+        const q = query.replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 200)
+        if (q.length < 3) return []
+
+        const params = new URLSearchParams({ q, limit: '8', autocomplete: '1', index: 'address' })
+        // `signal` annule la requête dès qu'une frappe plus récente en lance une autre.
+        const response = await fetch(`${API}?${params}`, { signal })
+        if (response.status === 429) throw new Error('Trop de requêtes')
+        if (!response.ok) throw new Error(`Géocodage : HTTP ${response.status}`)
+
+        const { features } = await response.json()
+        return features.map(({ properties: p, geometry }) => ({
+          value: p.id,
+          label: p.label,
+          // stockées en data-* sur l'<option>, et transmises dans vs:change
+          data: {
+            postcode: p.postcode,
+            city: p.city,
+            citycode: p.citycode,
+            lon: geometry.coordinates[0],
+            lat: geometry.coordinates[1],
+          },
+        }))
+      }
+
+      const select = document.getElementById('adresse')
+      new Select(select, {
+        loadOptions: rechercherAdresses,
+        minQueryLength: 3,
+        searchDebounce: 300, // une requête quand la frappe marque une pause
+        clearable: true,
+        // textes en français
+        loadingText: 'Recherche en cours…',
+        errorText: 'Le service d’adresses ne répond pas, réessayez.',
+        noResultsText: 'Aucune adresse trouvée',
+        minQueryText: (n) => `Saisissez au moins ${n} caractères`,
+        resultsText: (n) => `${n} adresse${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}`,
+        clearLabel: 'Effacer l’adresse',
+        requiredMessage: 'Choisissez une adresse dans la liste.',
+      })
+
+      const fields = document.querySelectorAll('#detail [data-field]')
+      select.addEventListener('vs:change', (e) => {
+        const { label, data } = e.detail
+        const values = {
+          label: label || '—',
+          postcode: data.postcode || '—',
+          city: data.city || '—',
+          citycode: data.citycode || '—',
+          coords: data.lat ? `${Number(data.lat).toFixed(5)}, ${Number(data.lon).toFixed(5)}` : '—',
+        }
+        fields.forEach((dd) => {
+          dd.textContent = values[dd.dataset.field]
+        })
+      })
+
+      document.getElementById('form').addEventListener('submit', (e) => {
+        e.preventDefault()
+        document.getElementById('sortie').textContent = new URLSearchParams(new FormData(e.target)).toString()
+      })
+    </script>
+  </body>
+</html>

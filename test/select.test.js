@@ -568,3 +568,120 @@ test('search: pick A, reopen, pick B updates the value (regression)', () => {
   assert.equal(listbox.querySelector('[data-value="jan"]').getAttribute('aria-selected'), 'false')
   assert.equal(listbox.querySelector('[data-value="apr"]').getAttribute('aria-selected'), 'true')
 })
+
+// --- remote search (loadOptions) -------------------------------------------
+
+const deferred = () => {
+  let resolve, reject
+  const promise = new Promise((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+const tick = () => new Promise((r) => setTimeout(r, 0))
+
+const remoteSelect = (options) => {
+  instance.destroy()
+  document.body.innerHTML = `<form id="rf"><label for="addr">Adresse</label>
+    <select id="addr" name="addr" required><option value="">Saisir une adresse</option></select></form>`
+  select = document.getElementById('addr')
+  const calls = []
+  instance = new Select(select, {
+    minQueryLength: 3,
+    loadOptions: (query, { signal }) => {
+      const d = deferred()
+      calls.push({ query, signal, ...d })
+      return d.promise
+    },
+    ...options,
+  })
+  combobox = instance.customSelect.el
+  listbox = instance.customSelect.options
+  return calls
+}
+
+test('remote: results replace the options, without local filtering, typed text kept', async () => {
+  const calls = remoteSelect()
+  assert.equal(combobox.tagName, 'INPUT') // loadOptions implies search
+  type('8 bd du port')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].query, '8 bd du port')
+  assert.equal(listbox.getAttribute('aria-busy'), 'true')
+  assert.equal(instance.isOpen, true)
+
+  calls[0].resolve([
+    { value: 'a1', label: '8 Boulevard du Port 95000 Cergy', data: { postcode: '95000', lon: 2.06 } },
+    { value: 'a2', label: '8 Boulevard du Port 80000 Amiens' },
+  ])
+  await tick()
+  // "8 bd du port" is not a substring of the labels: a local filter would hide them
+  assert.deepEqual(visibleLabels(), ['8 Boulevard du Port 95000 Cergy', '8 Boulevard du Port 80000 Amiens'])
+  assert.equal(listbox.getAttribute('aria-busy'), 'false')
+  assert.equal(combobox.value, '8 bd du port') // not overwritten while typing
+  assert.equal(select.options.length, 3) // placeholder + 2 results
+
+  const details = []
+  select.addEventListener('vs:change', (e) => details.push(e.detail))
+  key('Enter')
+  assert.equal(select.value, 'a1')
+  assert.equal(combobox.value, '8 Boulevard du Port 95000 Cergy')
+  assert.deepEqual(details[0].data, { postcode: '95000', lon: '2.06' })
+  assert.equal(new window.FormData(document.getElementById('rf')).get('addr'), 'a1')
+})
+
+test('remote: a newer query aborts the previous one and stale results are ignored', async () => {
+  const calls = remoteSelect()
+  type('rue de la')
+  type('rue de la paix')
+  assert.equal(calls[0].signal.aborted, true)
+  calls[1].resolve([{ value: 'p', label: 'Rue de la Paix 75002 Paris' }])
+  calls[0].resolve([{ value: 'old', label: 'Old result' }]) // arrives late
+  await tick()
+  assert.deepEqual(visibleLabels(), ['Rue de la Paix 75002 Paris'])
+})
+
+test('remote: minimum length, error message, Enter ignored while loading', async () => {
+  const calls = remoteSelect({ errorText: 'Erreur', minQueryText: (n) => `Au moins ${n} caractères` })
+  type('ru')
+  assert.equal(calls.length, 0)
+  assert.equal(instance.emptyEl.textContent, 'Au moins 3 caractères')
+  assert.equal(instance.emptyEl.hidden, false)
+
+  type('rue')
+  const enter = new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+  combobox.dispatchEvent(enter)
+  assert.equal(enter.defaultPrevented, true) // no form submit, no pick from stale results
+  assert.equal(select.value, '')
+
+  calls[0].reject(new Error('network'))
+  await tick()
+  assert.equal(instance.emptyEl.textContent, 'Erreur')
+  assert.equal(listbox.getAttribute('aria-busy'), 'false')
+})
+
+test('remote: the selected value survives new results that do not include it', async () => {
+  const calls = remoteSelect()
+  type('cergy')
+  calls[0].resolve([{ value: 'c1', label: 'Cergy' }])
+  await tick()
+  key('Enter')
+  assert.equal(select.value, 'c1')
+
+  combobox.click()
+  type('amiens')
+  calls[1].resolve([{ value: 'a1', label: 'Amiens' }])
+  await tick()
+  assert.deepEqual(visibleLabels(), ['Amiens']) // the kept option is not listed
+  assert.equal(select.value, 'c1') // but still selected and submitted
+  key('Escape')
+  assert.equal(combobox.value, 'Cergy')
+})
+
+test('remote: closing the list aborts the pending request', async () => {
+  const calls = remoteSelect()
+  type('paris')
+  key('Escape')
+  assert.equal(calls[0].signal.aborted, true)
+  assert.equal(instance.isOpen, false)
+})

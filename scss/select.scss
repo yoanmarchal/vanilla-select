@@ -322,6 +322,11 @@
     padding-inline-start: 1.5625rem;
   }
 
+  // remote search: loading / error / hint line
+  &[aria-busy='true'] .select-empty {
+    font-style: italic;
+  }
+
   .select-empty {
     padding-block: 0.75rem;
     padding-inline: 0.9375rem;

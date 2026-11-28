@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.2.0 (unreleased)
+
+### Added
+
+- Remote search: `loadOptions(query, { signal })` returns the options to show, with
+  `minQueryLength`, `loadingText`, `errorText` and `minQueryText`. Previous requests are
+  aborted, `aria-busy` and announcements reflect loading and errors, and the selected option
+  is kept so the form value survives new results.
+- `vs:change` detail has a `data` field (the option's `data-*` attributes).
+- Example: French address search with the Géoplateforme geocoding service
+  (`examples/adresse.html`).
+
+### Fixed
+
+- Search mode no longer overwrites the text being typed when options change while the list
+  is open; the selected label is written back when the list closes.
+
 ## 2.1.0
 
 ### Added

@@ -6,21 +6,28 @@ Accessible, dependency-free enhancement of the native `<select>`: WAI-ARIA combo
 
 ## Usage
 
+```sh
+npm install @yoanmarchal/vanilla-select
+```
+
 ```js
-import Select from 'vanilla-select'
-import 'vanilla-select/style.css'
+import Select from '@yoanmarchal/vanilla-select'
+import '@yoanmarchal/vanilla-select/style.css'
 
 const select = new Select(document.querySelector('#month')) // or new Select('#month')
 new Select('#city', { search: true }) // or <select data-search>
 ```
 
 Without a bundler, load `dist/select.umd.min.js` (exposes `window.Select`) and
-`dist/select.min.css`, e.g. from unpkg or jsDelivr. CommonJS: `const Select = require('vanilla-select')`.
+`dist/select.min.css`, e.g. from
+`https://cdn.jsdelivr.net/npm/@yoanmarchal/vanilla-select@2/dist/select.umd.min.js`. CommonJS: `const Select = require('@yoanmarchal/vanilla-select')`.
 
 The native `<select>` stays in the DOM (visually hidden) and remains the source of truth:
 form submission, `required` validation, `form.reset()` and `disabled` keep working.
 A first option with `value=""` is used as placeholder. `<optgroup>` and disabled options are
-supported. Options added/removed later are picked up automatically.
+supported. Options added/removed later are picked up automatically, and so are
+`select.value = ...` / `select.selectedIndex = ...` assignments from your code (without
+events, like a native select).
 
 `aria-describedby` and `aria-errormessage` set on the native `<select>` are forwarded to the
 visible control (and kept in sync), so help text and error messages reach screen readers.
@@ -156,7 +163,7 @@ focus ring, forced colors and scrollbar tests. Screen reader checks are manual: 
 - `dist/select.cjs`: CommonJS (`require`)
 - `dist/select.umd.js` / `dist/select.umd.min.js`: UMD for `<script>` tags (`window.Select`)
 - source maps for every JS file
-- `dist/select.min.css`: stylesheet (`vanilla-select/style.css`)
+- `dist/select.min.css`: stylesheet (`@yoanmarchal/vanilla-select/style.css`)
 
 Types live in `types/` (`select.d.ts` for `import`, `select.d.cts` for `require`).
 

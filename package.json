@@ -1,5 +1,5 @@
 {
-  "name": "vanilla-select",
+  "name": "@yoanmarchal/vanilla-select",
   "version": "2.0.0",
   "description": "Accessible, dependency-free enhancement of the native <select> (WAI-ARIA combobox, keyboard, search).",
   "keywords": [
@@ -86,5 +86,9 @@
     "sass": "^1.75.0",
     "typescript": "^7.0.2"
   },
-  "types": "types/select.d.ts"
+  "types": "types/select.d.ts",
+  "author": "Yoan Marchal",
+  "publishConfig": {
+    "access": "public"
+  }
 }

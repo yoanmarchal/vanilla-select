@@ -685,3 +685,10 @@ test('remote: closing the list aborts the pending request', async () => {
   assert.equal(calls[0].signal.aborted, true)
   assert.equal(instance.isOpen, false)
 })
+
+test('setValue returns false for a disabled option (same in every mode)', () => {
+  assert.equal(instance.setValue('feb'), false) // February is disabled
+  assert.equal(select.value, '')
+  assert.equal(instance.setValue('nope'), false)
+  assert.equal(instance.setValue('mar'), true)
+})

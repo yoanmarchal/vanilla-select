@@ -6,7 +6,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const axe = (page) => new AxeBuilder({ page }).withTags(WCAG).include('form')
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/index.html')
+  await page.goto('/test/e2e/fixtures/demo.html')
   await page.waitForFunction(() => Array.isArray(window.selects))
 })
 

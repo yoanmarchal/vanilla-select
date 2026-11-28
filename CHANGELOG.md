@@ -9,6 +9,11 @@
   aborted, `aria-busy` and announcements reflect loading and errors, and the selected option
   is kept so the form value survives new results.
 - `vs:change` detail has a `data` field (the option's `data-*` attributes).
+- Documentation site (`index.html`, the `pnpm dev` playground): installation, markup, every
+  option, rendering modes, local and remote search, events with a live log, API playground,
+  forms, keyboard, accessibility, theming tokens and classes, positioning, frameworks,
+  TypeScript, browser support, migration, troubleshooting. An e2e test checks that every
+  option, property, method, event, custom property and class is documented.
 - Example: French address search with the Géoplateforme geocoding service
   (`examples/adresse.html`).
 
@@ -16,6 +21,8 @@
 
 - Search mode no longer overwrites the text being typed when options change while the list
   is open; the selected label is written back when the list closes.
+- `setValue()` with the value of a disabled option returns `false` in custom mode too (it
+  returned `true` without selecting anything); native modes already did.
 
 ## 2.1.0
 

@@ -63,7 +63,8 @@
     "test:types": "tsc -p test/types",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "ci:local": "act pull_request"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

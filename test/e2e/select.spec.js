@@ -74,16 +74,21 @@ test('forced colors: the active option stays distinguishable (A1)', async ({ pag
   await page.emulateMedia({ forcedColors: 'active' })
   await page.locator('#season-combobox').focus()
   await page.keyboard.press('ArrowDown')
-  const colors = await page.evaluate(() => {
+  const styles = await page.evaluate(() => {
     const list = document.querySelector('#season-listbox')
-    const active = list.querySelector('.is-active')
-    const other = list.querySelector('[role="option"]:not(.is-active)')
+    const pick = (el) => {
+      const s = getComputedStyle(el)
+      return { outline: `${s.outlineStyle} ${s.outlineWidth}`, background: s.backgroundColor }
+    }
     return {
-      active: getComputedStyle(active).backgroundColor,
-      other: getComputedStyle(other).backgroundColor,
+      active: pick(list.querySelector('.is-active')),
+      other: pick(list.querySelector('[role="option"]:not(.is-active)')),
     }
   })
-  expect(colors.active).not.toBe(colors.other)
+  // The highlight color can be (nearly) transparent on some platforms (Firefox),
+  // so the outline is the cue that must always be there.
+  expect(styles.active.outline, JSON.stringify(styles)).toBe('solid 2px')
+  expect(styles.other.outline, JSON.stringify(styles)).not.toBe('solid 2px')
 })
 
 test('popover list escapes an overflow:hidden parent when supported (DS2)', async ({ page }) => {

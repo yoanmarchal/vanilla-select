@@ -7,12 +7,14 @@ source of truth.
 
 ### Breaking changes
 
+- **Package name**: published as `@yoanmarchal/vanilla-select`. The unscoped `vanilla-select`
+  package on npm is an unrelated project.
 - **`change` event detail** is now `{ value, label, option }` (was the label string). A new
   `vs:change` event carries the same detail in every rendering mode.
 - **Removed** `toggleActiveClass()` (use `toggle()`), the `rel` attribute on rendered options
   (use `data-value`), and the `isToggled` property (use `isOpen`).
-- **CommonJS build** renamed to `dist/select.cjs` (`require('vanilla-select')` now returns the
-  class). Use the package `exports`: `vanilla-select` and `vanilla-select/style.css`.
+- **CommonJS build** renamed to `dist/select.cjs` (`require('@yoanmarchal/vanilla-select')` now returns the
+  class). Use the package `exports`: `@yoanmarchal/vanilla-select` and `@yoanmarchal/vanilla-select/style.css`.
 - **UMD**: `unpkg` / `jsdelivr` point to `dist/select.umd.min.js`.
 - **Styles**: the stylesheet only styles `.select*` elements (1.x leaked demo rules such as
   `p { margin-top: 200px }`). Colors and sizes are CSS custom properties (`--vs-*`). The control
@@ -35,7 +37,8 @@ source of truth.
   near the bottom of the viewport (JS flip fallback elsewhere).
 - Dark mode following the page `color-scheme`, forced-colors support, RTL (logical properties),
   checkmark on the selected option, WCAG 2.2 AA default colors.
-- Form integration: `required` validation, `form.reset()`, `disabled`, options added later.
+- Form integration: `required` validation, `form.reset()`, `disabled`, options added later,
+  `select.value` / `selectedIndex` assignments from code.
 - Automatic cleanup when the widget is removed from the DOM without `destroy()`.
 - TypeScript declarations (ESM and CommonJS).
 - Minified UMD build and source maps.

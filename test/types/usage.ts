@@ -1,4 +1,4 @@
-import Select, { type SelectChangeDetail, type SelectOptions } from 'vanilla-select'
+import Select, { type SelectChangeDetail, type SelectOptions } from '@yoanmarchal/vanilla-select'
 
 const options: SelectOptions = { search: true, clearable: true, resultsText: (n) => `${n} résultats` }
 const s = new Select('#month', options)

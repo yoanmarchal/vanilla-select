@@ -108,6 +108,38 @@ export default class Select {
     instances.set(select, this)
     if (this.mode === 'custom') this.init()
     else this.initNative()
+    this.interceptNativeSetters()
+  }
+
+  /**
+   * `select.value = x` or `select.selectedIndex = n` from user code fires no event on a
+   * native <select>, so the UI would not follow. Wrap those two setters on this element
+   * only (own properties delegating to the prototype) to re-render after the write.
+   * Like the native behaviour, no event is dispatched. Undone by destroy().
+   */
+  interceptNativeSetters() {
+    const select = this.originalSelect
+    const self = this
+    this._interceptedProps = []
+    ;['value', 'selectedIndex'].forEach((prop) => {
+      let proto = Object.getPrototypeOf(select)
+      let desc
+      while (proto && !(desc = Object.getOwnPropertyDescriptor(proto, prop)))
+        proto = Object.getPrototypeOf(proto)
+      if (!desc || !desc.set || !desc.get) return
+      Object.defineProperty(select, prop, {
+        configurable: true,
+        enumerable: desc.enumerable,
+        get() {
+          return desc.get.call(this)
+        },
+        set(v) {
+          desc.set.call(this, v)
+          if (!self._destroyed && !self._syncing) self.syncFromNative()
+        },
+      })
+      this._interceptedProps.push(prop)
+    })
   }
 
   /** Returns the instance attached to a <select>, if any. */
@@ -932,6 +964,8 @@ export default class Select {
     select.classList.remove('select-hidden', 'select-native')
     select.removeAttribute('tabindex')
     select.removeAttribute('aria-hidden')
+    // back to the prototype accessors
+    ;(this._interceptedProps || []).forEach((prop) => delete select[prop])
     if (this._ownsValidity) select.setCustomValidity('')
     if (wrapper && wrapper.parentNode) {
       wrapper.parentNode.insertBefore(select, wrapper)

@@ -457,3 +457,24 @@ test('large lists build and filter quickly', () => {
   console.log(`  5000 options (jsdom): build ${build.toFixed(0)} ms, filter ${filter.toFixed(0)} ms`)
   assert.ok(build < 3000 && filter < 1000)
 })
+
+test('assigning select.value / selectedIndex from code updates the UI without events (D5)', () => {
+  const events = []
+  for (const t of ['input', 'change', 'vs:change']) select.addEventListener(t, () => events.push(t))
+
+  select.value = 'mar'
+  assert.equal(combobox.textContent, 'March')
+  assert.equal(listbox.querySelector('[data-value="mar"]').getAttribute('aria-selected'), 'true')
+
+  select.selectedIndex = 0
+  assert.equal(combobox.textContent, '-- pick --')
+  assert.equal(instance.selected, null)
+
+  assert.deepEqual(events, []) // same as a native select: programmatic writes fire nothing
+  assert.equal(select.value, '') // getter still works
+
+  instance.destroy()
+  assert.equal(Object.prototype.hasOwnProperty.call(select, 'value'), false) // restored
+  select.value = 'jan'
+  assert.equal(select.value, 'jan')
+})

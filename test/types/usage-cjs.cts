@@ -1,4 +1,4 @@
-import Select = require('vanilla-select')
+import Select = require('@yoanmarchal/vanilla-select')
 
 const s = new Select('#month', { clearable: true })
 const opts: Select.SelectOptions = { search: true }

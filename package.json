@@ -52,7 +52,7 @@
     "build:sass:production": "sass --no-source-map --load-path scss scss/select.scss css/select.css",
     "build:css": "postcss --use autoprefixer -b \"last 2 versions\" < css/select.css | postcss --use cssnano > dist/select.min.css --no-map",
     "production": "npm run build:sass:production && npm run build:css",
-    "serve": "browser-sync start --server --files 'css/*.css, dist/*.js'",
+    "serve": "browser-sync start --server --files 'css/*.css, dist/*.js, docs/*, index.html, examples/*.html'",
     "dev": "npm-run-all --parallel serve watch:*",
     "build": "tsdown && node scripts/cjs-dts.js && npm run production",
     "watch:js": "tsdown --watch",
@@ -64,7 +64,8 @@
     "format": "oxfmt",
     "test:e2e": "playwright test",
     "ci:local": "act pull_request",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "docs": "npm run dev"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

@@ -2,6 +2,10 @@
 
 Accessible, dependency-free enhancement of the native `<select>`: WAI-ARIA combobox, full keyboard support, optional search, native form behaviour preserved. TypeScript types included.
 
+> **Full documentation with live demos**: run `pnpm dev` (the documentation is the dev
+> playground, `index.html`). It covers every option, event, method, CSS custom property and
+> class; a test fails if one is added without being documented.
+>
 > Upgrading from 1.x? See [CHANGELOG.md](CHANGELOG.md) for the breaking changes.
 
 ## Usage

@@ -1275,7 +1275,7 @@ export default class Select {
       return true
     }
 
-    const index = this.items.findIndex((item) => item.value === wanted)
+    const index = this.items.findIndex((item) => item.value === wanted && !item.disabled)
     if (index === -1) return false
     this.selectIndex(index, { silent })
     return true
